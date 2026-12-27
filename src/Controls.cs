@@ -103,7 +103,11 @@ namespace Light {
                 case Key.Left:Seek(current.Cursor-1);break;
                 case Key.Right:Seek(current.Cursor+1);break;
                 case Key.Enter:if(!e.IsRepeat)Pin();break;
-                case Key.Space:if(!e.IsRepeat)Play(Keyboard.Modifiers==ModifierKeys.Shift);break;
+                case Key.Space:
+                    if(e.IsRepeat)break;
+                    if(Keyboard.Modifiers==ModifierKeys.Control)Preview();
+                    else Play(Keyboard.Modifiers==ModifierKeys.Shift);
+                    break;
                 case Key.I:Remember();current.Set(current.Cursor,current.Out);Update();break;
                 case Key.O:Remember();current.Set(Math.Min(current.In,current.Cursor),current.Cursor+1);Update();break;
                 case Key.F11:Full();break;
@@ -115,6 +119,10 @@ namespace Light {
         }
         Export Project(){
             return new Export{Clips=clips.Select(c=>c.Copy()).ToArray(),Width=width,Height=height,Fps=fps,ProjectFps=first.Fps,Audio=prefs.Audio,Megabytes=prefs.Limit};
+        }
+        void Preview(){
+            Pause();
+            MontagePreview.Show(Window,Project());
         }
         void Save(){
             Pause();

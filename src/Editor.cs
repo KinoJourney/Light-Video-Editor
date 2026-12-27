@@ -84,6 +84,7 @@ namespace Light {
                 fps=new double[]{0,24,25,30,50,60000.0/1001,60,120}[i];Update();
             }));
             On("Export",Save);
+            On("Preview",Preview);
             foreach(string key in new[]{"Start","End","Length"}){
                 var box=Find<TextBox>(key);
                 box.GotKeyboardFocus+=(o,e)=>box.SelectAll();

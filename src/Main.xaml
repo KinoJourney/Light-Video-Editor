@@ -106,6 +106,9 @@
     <Button Name="Rate" Content="FPS  ⌄"/>
     <TextBlock Name="Info" Foreground="{StaticResource Muted}" Margin="12,0,0,0"/>
    </StackPanel>
+   <Button Name="Preview" Style="{StaticResource Line}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,166,0" Height="40" ToolTip="Ctrl + Space">
+    <StackPanel Orientation="Horizontal"><Path Data="M1,1 L11,7 L1,13 Z" Stroke="{StaticResource Sky}" StrokeThickness="1.5" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="[[Просмотр монтажа|Preview edit]]"/></StackPanel>
+   </Button>
    <Button Name="Export" Style="{StaticResource Primary}" HorizontalAlignment="Right" VerticalAlignment="Center" Height="40" MinWidth="153" ToolTip="Ctrl + E">
     <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE898;" Margin="0,0,10,0"/><TextBlock Text="[[Экспорт|Export]]" FontSize="15"/></StackPanel>
    </Button>
