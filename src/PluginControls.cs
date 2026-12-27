@@ -34,7 +34,9 @@ namespace Light {
                 var options=plugins.Transitions.ToArray();
                 var names=new[]{T("Без перехода","Cut")}.Concat(options.Select(PresetName)).ToArray();
                 int selected=Array.FindIndex(options,p=>p.Value==clips[cut].Transition)+1;
-                Menu("Transition",names,i=>SetTransition(cut,i==0?null:options[i-1].Value),selected==0 && clips[cut].Transition!=null?-1:selected);
+                Menu("Transition",names,i=>SetTransition(cut,i==0?null:options[i-1].Value),
+                    selected==0 && clips[cut].Transition!=null?-1:selected,
+                    i=>PreviewCut(i==0?null:options[i-1].Value,clips[cut].TransitionSeconds));
             });
             On("Overlap",()=>{
                 int cut=CutIndex;
@@ -75,8 +77,9 @@ namespace Light {
             string value=after==null?null:after.Transition;
             bool speed=!black && (current.Speed!=1 || plugins.Speeds.Skip(1).Any());
             bool effect=!black && (current.Effect!=null || plugins.Effects.Any());
-            bool transition=value!=null || plugins.Transitions.Any();
-            Hide("ClipTools",!black && !speed && !effect && !transition);
+            bool transition=cut>=0 && (value!=null || plugins.Transitions.Any());
+            Hide("ClipTools",clips.Count==1 && !black && !speed && !effect);
+            Find<TextBlock>("SourceTitle").Text=T("Фрагмент ","Clip ")+(clips.IndexOf(current)+1);
             Hide("Speed",!speed);Hide("Effect",!effect);Hide("Transition",!transition);
             Hide("Overlap",value==null);Hide("BlankHint",!black);
             ControlLabel("Speed",T("Скорость  ","Speed  ")+Factor(current.Speed),current.Speed!=1);
@@ -86,8 +89,8 @@ namespace Light {
             string cutName=cut<0?"":(cut+1)+" → "+(cut+2)+"   ";
             ControlLabel("Transition",cutName+(activeTransition==null?T("Переход","Transition"):PresetName(activeTransition)),value!=null);
             B("Transition").IsEnabled=cut>=0;
-            B("Transition").ToolTip=cut<0?T("Добавь ещё один фрагмент","Add another clip first"):
-                T("Переход между фрагментами ","Transition between clips ")+cutName;
+            B("Transition").ToolTip=T("Кнопка ▶ покажет переход до применения","Use ▶ to preview a transition before applying it");
+            B("PreviewCut").Content=T("Смотреть стык  ","Preview cut  ")+cutName.TrimEnd();
             if(value!=null){
                 double overlap=Project().Overlap(cut);
                 ControlLabel("Overlap",overlap>0?Seconds(overlap):T("Слишком коротко","Too short"),true);

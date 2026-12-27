@@ -37,6 +37,7 @@ namespace Light {
         void Position() {
             Find<TextBlock>("Position").Text=Timeline.Clock(current.Position);
             timeline.Follow();
+            UpdateAssembly();
         }
         void Seek(int frame) {
             if(playing)Pause();
@@ -117,7 +118,10 @@ namespace Light {
                 case Key.Enter:if(!e.IsRepeat)Pin();break;
                 case Key.Space:
                     if(e.IsRepeat)break;
-                    if(Keyboard.Modifiers==ModifierKeys.Control)Preview();
+                    if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){
+                        if(clips.Count>1)PreviewCut();
+                    }
+                    else if(Keyboard.Modifiers==ModifierKeys.Control)Preview();
                     else Play(Keyboard.Modifiers==ModifierKeys.Shift);
                     break;
                 case Key.I:Remember();current.Set(current.Cursor,current.Out);Update();break;
@@ -133,8 +137,7 @@ namespace Light {
             return new Export{Clips=clips.Select(c=>c.Copy()).ToArray(),Width=width,Height=height,Fps=fps,ProjectFps=first.Fps,Audio=prefs.Audio,Megabytes=prefs.Limit};
         }
         void Preview(){
-            Pause();
-            MontagePreview.Show(Window,Project());
+            PlayAssembly();
         }
         void Save(){
             Pause();

@@ -18,6 +18,7 @@ namespace Light {
         readonly DispatcherTimer timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(30)};
         readonly CancellationTokenSource lifetime=new CancellationTokenSource();
         readonly Dictionary<Source,Strip> strips=new Dictionary<Source,Strip>();
+        readonly SemaphoreSlim stripQueue=new SemaphoreSlim(2);
         readonly List<Clip> clips=new List<Clip>();
         readonly Stack<Action<Editor>> undo=new Stack<Action<Editor>>();
         readonly Preferences prefs=Ui.Settings;
@@ -42,8 +43,26 @@ namespace Light {
             Find<TextBlock>("OpenText").Text=current==null?T("Открыть","Open"):T("Добавить","Add");
             B("Open").ToolTip=(current==null?T("Открыть видео","Open video"):T("Добавить файлы в конец монтажа","Add files to the end of this edit"))+"   ·   Ctrl + O";
             Hide("Empty",current!=null);
-            Hide("Fragments",clips.Count<2 || fullscreen);
+            LayoutPanels();
             B("Undo").IsEnabled=undo.Count>0;
+        }
+        void LayoutPanels() {
+            bool multi=clips.Count>1;
+            Hide("Fragments",!multi || fullscreen);
+            Hide("AssemblyPanel",!multi || fullscreen);
+            Hide("Preview",multi);
+            Hide("SourceTitle",!multi);
+            Find<Grid>("Axis").Height=multi && Window.ActualHeight<755 ? 99 : 131;
+            bool compact=multi && !fullscreen && Window.ActualHeight<665;
+            var rows=((Grid)Find<Border>("Frame").Child).RowDefinitions;
+            rows[0].Height=new GridLength(fullscreen?0:compact?37:46);
+            rows[3].Height=new GridLength(compact?37:49);
+            rows[5].Height=new GridLength(fullscreen?0:compact?47:59);
+            Find<DockPanel>("Fragments").Height=compact?38:45;
+            Find<StackPanel>("Tabs").Margin=new Thickness(12,compact?3:6,12,compact?3:6);
+            Find<Border>("Editing").Padding=compact?new Thickness(6,2,6,3):new Thickness(6,7,6,11);
+            Find<Grid>("AssemblyAxis").Height=compact?57:65;
+            Find<Grid>("AssemblyPanel").Margin=new Thickness(0,0,0,compact?0:5);
         }
         public Editor(){
             Ui.Chrome(Window);
@@ -67,6 +86,9 @@ namespace Light {
             Window.Drop+=(o,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null)Import(files);};
             Find<Grid>("Axis").Children.Add(timeline);
             timeline.Remember=Remember;timeline.Seek=Seek;
+            InitAssembly();
+            On("PlayAssembly",PlayAssembly);On("PreviewCut",PreviewCut);
+            Window.SizeChanged+=(o,e)=>LayoutPanels();
             timer.Tick+=(o,e)=>Tick();
             On("Play",()=>Play(false));On("Review",()=>Play(true));On("Previous",()=>Seek(current.Cursor-1));On("Next",()=>Seek(current.Cursor+1));
             On("Full",Full);On("Pin",Pin);On("Undo",Undo);
@@ -109,7 +131,7 @@ namespace Light {
                 if(field!=null && !field.IsMouseOver)Keyboard.ClearFocus();
             };
             Window.PreviewKeyDown+=KeyDown;
-            Window.Closing+=(o,e)=>{timer.Stop();lifetime.Cancel();if(!SkipSave)prefs.Save();if(video!=null)video.Dispose();};
+            Window.Closing+=(o,e)=>{timer.Stop();lifetime.Cancel();CloseAssembly();if(!SkipSave)prefs.Save();if(video!=null)video.Dispose();};
             VisibleData();
         }
         void Speaker(){B("Mute").Content=prefs.Volume==0?"\uE74F":"\uE767";}
@@ -118,12 +140,11 @@ namespace Light {
             if(!fullscreen)saved=Window.WindowState;
             fullscreen=!fullscreen;
             foreach(string name in new[]{"Header","Editing","Footer"})Hide(name,fullscreen);
-            Hide("Fragments",fullscreen || clips.Count<2);
-            foreach(int i in new[]{0,5})((Grid)Find<Border>("Frame").Child).RowDefinitions[i].Height=new GridLength(fullscreen?0:i==0?46:59);
+            LayoutPanels();
             Window.WindowState=fullscreen?WindowState.Maximized:saved;
             B("Full").Content=fullscreen?"\uE73F":"\uE740";
         }
-        void Menu(string name,string[] items,Action<int> action,int selected=-1){
+        void Menu(string name,string[] items,Action<int> action,int selected=-1,Action<int> preview=null){
             var panel=new StackPanel();
             var scroll=new ScrollViewer{Content=panel,MaxHeight=Math.Min(440,SystemParameters.WorkArea.Height*0.65),
                 VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
@@ -133,12 +154,25 @@ namespace Light {
                 var j=i;
                 var b=new Button{Content=items[i],MinWidth=134};
                 if(i==selected){b.Foreground=(Brush)Application.Current.Resources["Sky"];b.Background=new SolidColorBrush(Color.FromRgb(46,62,75));}
-                b.Click+=(o,e)=>{pop.IsOpen=false;action(j);};panel.Children.Add(b);
+                b.Click+=(o,e)=>{pop.IsOpen=false;action(j);};
+                if(preview==null)panel.Children.Add(b);
+                else {
+                    var row=new DockPanel();
+                    var play=new Button{
+                        Name="PreviewPreset"+i,Style=(Style)Window.FindResource("Icon"),Content="\uE768",
+                        Foreground=(Brush)Window.FindResource("Sky"),ToolTip=T("Предпросмотр  ·  ","Preview  ·  ")+items[i]
+                    };
+                    System.Windows.Automation.AutomationProperties.SetName(play,T("Предпросмотр ","Preview ")+items[i]);
+                    play.Click+=(o,e)=>{pop.IsOpen=false;preview(j);};
+                    DockPanel.SetDock(play,Dock.Right);row.Children.Add(play);
+                    b.MinWidth=176;row.Children.Add(b);
+                    panel.Children.Add(row);
+                }
             }
             pop.IsOpen=true;
         }
         void Help(){
-            MessageBox.Show(Window,T("Ctrl + N    Новое окно\nCtrl + O    Добавить видео\nCtrl + R    Заменить выбранный фрагмент\nCtrl + пробел    Просмотр всего монтажа\n","Ctrl + N    New window\nCtrl + O    Add video\nCtrl + R    Replace selected clip\nCtrl + Space    Preview full edit\n")+T(
+            MessageBox.Show(Window,T("Ctrl + N    Новое окно\nCtrl + O    Добавить видео\nCtrl + R    Заменить выбранный фрагмент\nCtrl + пробел    Просмотр монтажа\nCtrl + Shift + пробел    Повтор стыка\n","Ctrl + N    New window\nCtrl + O    Add video\nCtrl + R    Replace selected clip\nCtrl + Space    Preview edit\nCtrl + Shift + Space    Loop selected cut\n")+T(
                 "Пробел    Воспроизведение / пауза\nShift + пробел    Просмотр фрагмента\n←  →    По одному кадру\nI  /  O    Начало / конец (включая кадр)\nEnter    Отметить кадр пином\nЛКМ / ПКМ по пину    Перейти / удалить\nShift    Временно отключить прилипание\nCtrl + перетаскивание    Новое выделение\nКолесо    Масштаб под курсором\nДвойной щелчок по линейке    Сброс масштаба\nCtrl + Z    Отменить\nCtrl + E    Экспорт\nF11 / Esc    Развернуть / вернуться",
                 "Space    Play / pause\nShift + Space    Play selection\n←  →    Step one frame\nI  /  O    Set start / end (inclusive)\nEnter    Pin frame\nLeft / right click a pin    Jump / remove\nShift    Temporarily disable snapping\nCtrl + drag    New selection\nMouse wheel    Zoom around pointer\nDouble-click ruler    Reset zoom\nCtrl + Z    Undo\nCtrl + E    Export\nF11 / Esc    Expand / restore"),T("Горячие клавиши","Shortcuts"));
         }
@@ -157,11 +191,18 @@ namespace Light {
             Window.Close();
         }
         async void GetStrip(Source m){
+            var token=lifetime.Token;
             try{
-                var s=await Task.Run(()=>Strip.Generate(m,lifetime.Token));
-                if(lifetime.IsCancellationRequested || !clips.Any(c=>c.Media==m))return;
-                strips[m]=s;
-                if(current.Media==m)timeline.Images(s);
+                await stripQueue.WaitAsync(token);
+                try {
+                    if(!clips.Any(c=>c.Media==m)){strips.Remove(m);return;}
+                    var s=await Task.Run(()=>Strip.Generate(m,token),token);
+                    if(token.IsCancellationRequested)return;
+                    if(!clips.Any(c=>c.Media==m)){strips.Remove(m);return;}
+                    strips[m]=s;
+                    if(current.Media==m)timeline.Images(s);
+                    UpdateAssembly();
+                } finally {stripQueue.Release();}
             }catch(OperationCanceledException){}catch(Exception){/* Preview strips are optional. */}
         }
         string Label(Source m) {return m.IsBlank?T("Чёрный экран","Black screen"):Path.GetFileName(m.File);}
@@ -205,7 +246,12 @@ namespace Light {
                 if(video.Error!=null)Ui.Error(Window,new Exception(video.Error));
                 if(previous==null || previous.Media!=c.Media) video.Open(c.Media);
                 else ApplyToPlayer();
-                if(!strips.TryGetValue(c.Media,out strip)){strips[c.Media]=null;GetStrip(c.Media);}
+                strips.TryGetValue(c.Media,out strip);
+            }
+            foreach(var m in new[]{c.Media}.Concat(clips.Select(item=>item.Media))){
+                if(m.IsBlank || strips.ContainsKey(m))continue;
+                strips[m]=null;
+                GetStrip(m);
             }
             timeline.Bind(c,strip);
             Find<TextBlock>("TitleText").Text=Label(c.Media);
