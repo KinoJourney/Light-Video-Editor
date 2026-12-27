@@ -83,8 +83,12 @@ namespace Light {
             string chain=c.Media.Audio
                 ? "["+input+":a:0]"+offset+"aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,atrim=duration="+N(c.Length)
                 : "anullsrc=r=48000:cl=stereo";
-            if(c.Media.Audio && c.Speed!=1)
-                chain+=",apad=pad_dur=0.1"+Tempo(c.Speed);
+            if(c.Media.Audio && c.Speed!=1) {
+                // Rubber Band tracks transients closely. Its analysis window can mute very short accelerated cuts.
+                string tempo=c.OutputLength<0.1 && c.Speed>1 ? Tempo(c.Speed) :
+                    ",rubberband=tempo="+N(c.Speed)+":window=short:transients=crisp:channels=together";
+                chain+=",apad=pad_dur=0.1"+tempo;
+            }
             double duration=timed?frames[index]/fps:c.Length;
             return chain+",apad,atrim=duration="+N(duration)+",asetpts=N/SR/TB[a"+index+"]";
         }
