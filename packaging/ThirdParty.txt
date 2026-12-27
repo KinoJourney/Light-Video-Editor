@@ -1,0 +1,15 @@
+Light Video Editor 0.1.0 - Windows x64
+
+FFmpeg and FFprobe 9.1 essentials (external executables)
+Build https://www.gyan.dev/ffmpeg/builds/
+Source https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+Build scripts and dependencies https://github.com/GyanD/codexffmpeg
+License text in LICENSE (GNU GPL version 3).
+
+libmpv (dynamically loaded, unmodified)
+Package https://www.nuget.org/packages/Endpne.LibMPV.Windows/0.41.0
+Project https://mpv.io/
+Source https://github.com/mpv-player/mpv/tree/468d34c9b
+Package license LGPL-2.1-or-later. See LGPL-2.1.txt.
+
+These components retain their respective copyrights and licenses.
