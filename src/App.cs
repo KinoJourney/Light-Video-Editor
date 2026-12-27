@@ -12,7 +12,7 @@ using System.Windows.Media;
 
 [assembly: AssemblyTitle("Light Video Editor")]
 [assembly: AssemblyProduct("Light Video Editor")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 namespace Light {
     internal class Preferences {
         public bool English {get;set;}
@@ -70,7 +70,7 @@ namespace Light {
                 var app=new Application();
                 Ui.Theme();
                 var editor=new Editor();
-                app.DispatcherUnhandledException+=(o,e)=>{Ui.Error(editor.Window,e.Exception);e.Handled=true;};
+                app.DispatcherUnhandledException+=(o,e)=>{Ui.Error(app.MainWindow,e.Exception);e.Handled=true;};
                 if(args.Length>0)editor.Window.Loaded+=(o,e)=>editor.Import(args,false);
                 app.Run(editor.Window);
             } catch(Exception e) {MessageBox.Show(e.Message,"Light Video Editor");}

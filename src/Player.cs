@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 
 namespace Light {
     // All mpv objects are owned by the UI thread. Commands are queued to avoid blocking a drag.
-    internal class Player : HwndHost {
+    internal partial class Player : HwndHost {
         const string Dll = "libmpv-2.dll";
         [DllImport(Dll, CallingConvention=CallingConvention.Cdecl)] static extern IntPtr mpv_create();
         [DllImport(Dll, CallingConvention=CallingConvention.Cdecl)] static extern int mpv_initialize(IntPtr p);
@@ -29,7 +29,7 @@ namespace Light {
                 ctx=mpv_create();
                 if(ctx==IntPtr.Zero) throw new Exception("libmpv");
                 Option("wid",hwnd.ToInt64().ToString()); Option("vo","gpu"); Option("gpu-api","d3d11");
-                Option("config","no"); Option("hwdec","auto-safe"); Option("keep-open","always");
+                Option("config","no"); Option("hwdec","auto-copy"); Option("keep-open","always");
                 Option("pause","yes"); Option("idle","yes"); Option("input-default-bindings","no");
                 Option("audio-file-auto","no"); Option("sub-auto","no"); Option("osc","no"); Option("osd-level","0");
                 Option("hr-seek","yes"); Option("volume-max","100"); Option("audio-display","no");
@@ -57,6 +57,10 @@ namespace Light {
         public void Open(Source m) {Ready=false;Pause(true);Send("loadfile",m.File,"replace","-1",m.Audio?"aid=1":"aid=no");}
         public void Pause(bool pause){Send("set","pause",pause?"yes":"no");}
         public void Volume(double vol) {Send("set","volume",Tools.N(vol));}
+        public void SetEdit(double speed,string effect) {
+            Send("set","speed",Tools.N(speed));
+            Send("vf","set",string.IsNullOrEmpty(effect)?"":"lavfi=["+effect+"]");
+        }
         public void Seek(double t){Send("seek",Tools.N(t),"absolute+exact");}
         public double Tick() {
             if(ctx==IntPtr.Zero || Error!=null)return -1;

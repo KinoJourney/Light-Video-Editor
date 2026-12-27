@@ -172,6 +172,7 @@ namespace Light {
                     }),DispatcherPriority.ApplicationIdle);
                     modal.Show();
                     await inspect;
+                    await edit.VerifyPluginUI();
                     Ui.Settings.English=true;
                     var english=(Window)Ui.Resource("Main");
                     if(((System.Windows.Controls.Button)english.FindName("Pick")).Content.ToString()!="Choose video")throw new Exception("Localization");

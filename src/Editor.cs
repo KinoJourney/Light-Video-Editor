@@ -39,7 +39,7 @@ namespace Light {
         void VisibleData(){
             bool enabled=current!=null && !busy;
             foreach(string k in new[]{"Transport","Editing","Footer","Fragments"})Find<FrameworkElement>(k).IsEnabled=enabled;
-            B("Open").IsEnabled=B("Pick").IsEnabled=B("CreateBlack").IsEnabled=B("Language").IsEnabled=!busy;
+            B("Open").IsEnabled=B("Pick").IsEnabled=B("CreateBlack").IsEnabled=B("Modules").IsEnabled=B("Language").IsEnabled=!busy;
             Hide("Empty",current!=null);
             Hide("Fragments",clips.Count<2 || fullscreen);
             B("Undo").IsEnabled=undo.Count>0;
@@ -71,6 +71,7 @@ namespace Light {
             B("Language").Content=prefs.English?"EN  ⌄":"RU  ⌄";
             On("Language",()=>Menu("Language",new[]{"Русский","English"},i=>Language(i==1)));
             On("Help",Help);
+            ConnectPlugins();
             On("CreateBlack",AddBlack);
             On("Add",()=>Menu("Add",new[]{T("Из другого файла…","From another file…"),T("Чёрный экран","Black screen"),T("Из текущего видео","From this video")}.Take(current.Media.IsBlank?2:3).ToArray(),i=>{
                 if(i==0)Pick(true);
@@ -109,13 +110,16 @@ namespace Light {
             Window.WindowState=fullscreen?WindowState.Maximized:saved;
             B("Full").Content=fullscreen?"\uE73F":"\uE740";
         }
-        void Menu(string name,string[] items,Action<int> action){
+        void Menu(string name,string[] items,Action<int> action,int selected=-1){
             var panel=new StackPanel();
+            var scroll=new ScrollViewer{Content=panel,MaxHeight=Math.Min(440,SystemParameters.WorkArea.Height*0.65),
+                VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             var pop=new Popup{PlacementTarget=B(name),Placement=PlacementMode.Bottom,StaysOpen=false,AllowsTransparency=true,
-                Child=new Border{Child=panel,Padding=new Thickness(4),CornerRadius=new CornerRadius(6),Background=new SolidColorBrush(Color.FromRgb(40,44,50)),BorderBrush=Brushes.DimGray,BorderThickness=new Thickness(1)}};
+                Child=new Border{Child=scroll,Padding=new Thickness(4),CornerRadius=new CornerRadius(6),Background=new SolidColorBrush(Color.FromRgb(40,44,50)),BorderBrush=Brushes.DimGray,BorderThickness=new Thickness(1)}};
             for(int i=0;i<items.Length;i++){
                 var j=i;
                 var b=new Button{Content=items[i],MinWidth=134};
+                if(i==selected){b.Foreground=(Brush)Application.Current.Resources["Sky"];b.Background=new SolidColorBrush(Color.FromRgb(46,62,75));}
                 b.Click+=(o,e)=>{pop.IsOpen=false;action(j);};panel.Children.Add(b);
             }
             pop.IsOpen=true;
@@ -212,7 +216,7 @@ namespace Light {
             B("Mute").IsEnabled=Find<Slider>("Volume").IsEnabled=c.Media.Audio;
             if(!blank && video==null){
                 video=new Player();Find<Grid>("Video").Children.Add(video);
-                video.LoadedFile=()=>{if(!current.Media.IsBlank){video.Volume(prefs.Volume);video.Seek(current.Position+current.Media.VideoOffset);}};
+                video.LoadedFile=()=>{if(!current.Media.IsBlank){video.Volume(prefs.Volume);ApplyToPlayer();}};
                 Window.UpdateLayout();
             }
             timer.Start();
@@ -220,7 +224,7 @@ namespace Light {
             if(!blank) {
                 if(video.Error!=null)Ui.Error(Window,new Exception(video.Error));
                 if(previous==null || previous.Media!=c.Media) video.Open(c.Media);
-                else video.Seek(c.Position+c.Media.VideoOffset);
+                else ApplyToPlayer();
                 if(!strips.TryGetValue(c.Media,out strip)){strips[c.Media]=null;GetStrip(c.Media);}
             }
             timeline.Bind(c,strip);

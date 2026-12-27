@@ -47,6 +47,7 @@ namespace Light {
         void Update(){
             if(current==null)return;
             Position();
+            RefreshPluginControls();
             Find<TextBlock>("Total").Text=" / "+Timeline.Clock(current.Media.Duration);
             SetField("Start",current.Start);SetField("End",current.End);SetField("Length",current.Length);
             B("Size").Content=width+" × "+height+"   ⌄";
