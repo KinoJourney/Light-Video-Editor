@@ -59,7 +59,6 @@ namespace Light {
             Window.PreviewDragOver+=(o,e)=>{e.Effects=!busy && e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
             Window.Drop+=(o,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null)Import(files,current!=null);};
             Find<Grid>("Axis").Children.Add(timeline);
-            timeline.Hint=T("Колесо — масштаб. Ctrl + перетаскивание — новое выделение.","Wheel to zoom. Ctrl + drag to replace selection.");
             timeline.Remember=Remember;timeline.Seek=Seek;
             timer.Tick+=(o,e)=>Tick();
             On("Play",()=>Play(false));On("Review",()=>Play(true));On("Previous",()=>Seek(current.Cursor-1));On("Next",()=>Seek(current.Cursor+1));
@@ -127,7 +126,7 @@ namespace Light {
             prefs.English=en;prefs.Save();Pause();
             var next=new Editor{first=first,width=width,height=height,fps=fps};
             next.clips.AddRange(clips);
-            foreach(var pair in strips)next.strips[pair.Key]=pair.Value;
+            foreach(var pair in strips)if(pair.Value!=null)next.strips[pair.Key]=pair.Value;
             next.Window.WindowStartupLocation=WindowStartupLocation.Manual;
             next.Window.Left=Window.Left;next.Window.Top=Window.Top;next.Window.Width=Window.Width;next.Window.Height=Window.Height;
             next.Window.WindowState=Window.WindowState;

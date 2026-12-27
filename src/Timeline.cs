@@ -21,7 +21,6 @@ namespace Light {
         Drag drag;
         public Action<int> Seek;
         public Action Remember;
-        public string Hint;
         double Span {get{return clip.Media.Duration/zoom;}}
         double Scale {get{return Math.Max(1,ActualWidth-2*Pad)/Span;}}
         double X(double time) {return Pad+(time-offset)*Scale;}
@@ -156,7 +155,7 @@ namespace Light {
             var p=e.GetPosition(this);var m=clip.Media;
             if(drag==Drag.None) {
                 var mode=Hit(p); int k=Pin(p);
-                if(k!=pin){pin=k;ToolTip=k>=0?Clock(m.Times[k]):Hint;}
+                if(k!=pin){pin=k;ToolTip=k>=0?Clock(m.Times[k]):null;}
                 Cursor=k>=0?Cursors.Hand:mode==Drag.Left||mode==Drag.Right?Cursors.SizeWE:mode==Drag.Slide?Cursors.SizeAll:Cursors.Cross;
                 return;
             }

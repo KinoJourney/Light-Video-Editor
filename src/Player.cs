@@ -54,7 +54,7 @@ namespace Light {
                 mpv_command_async(ctx,0,cmd);
             } finally {foreach(var p in cmd) if(p!=IntPtr.Zero) Marshal.FreeHGlobal(p);}
         }
-        public void Open(Source m) {Ready=false;Pause(true);Send("loadfile",m.File,"replace");}
+        public void Open(Source m) {Ready=false;Pause(true);Send("loadfile",m.File,"replace","-1",m.Audio?"aid=1":"aid=no");}
         public void Pause(bool pause){Send("set","pause",pause?"yes":"no");}
         public void Volume(double vol) {Send("set","volume",Tools.N(vol));}
         public void Seek(double t){Send("seek",Tools.N(t),"absolute+exact");}

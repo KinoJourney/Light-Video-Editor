@@ -50,12 +50,33 @@
     <Button Name="Previous" Style="{StaticResource Icon}" Content="&#xE892;" ToolTip="[[Предыдущий кадр|Previous frame]]  ←"/>
     <Button Name="Play" Style="{StaticResource Icon}" FontSize="21" Width="56" Content="&#xE768;" ToolTip="[[Воспроизведение / пауза|Play / pause]]  (Space)"/>
     <Button Name="Next" Style="{StaticResource Icon}" Content="&#xE893;" ToolTip="[[Следующий кадр|Next frame]]  →"/>
-    <Button Name="Review" Style="{StaticResource Icon}" Content="&#xE8B1;" ToolTip="[[Проиграть выделенное|Play selection]]  (Shift + Space)"/>
+    <Button Name="Review" Style="{StaticResource Icon}" ToolTip="[[Проиграть выделенное|Play selection]]  (Shift + Space)">
+     <Grid><Path Stroke="#EAF0F5" StrokeThickness="1.25" Data="M4,1 H1 V15 H4 M14,1 H17 V15 H14"/><Path Fill="#EAF0F5" Data="M6,3 L13,8 L6,13 Z"/></Grid>
+    </Button>
    </StackPanel>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
     <Button Name="Pin" Style="{StaticResource Icon}" Content="&#xE718;" ToolTip="[[Поставить пин|Pin frame]]  (Enter)"/>
     <Button Name="Mute" Style="{StaticResource Icon}" Content="&#xE767;" ToolTip="[[Громкость просмотра|Preview volume]]"/>
-    <Slider Name="Volume" Width="91" VerticalAlignment="Center" Minimum="0" Maximum="100" IsMoveToPointEnabled="True"/>
+    <Slider Name="Volume" Width="91" Height="29" VerticalAlignment="Center" Minimum="0" Maximum="100" IsMoveToPointEnabled="True" Focusable="False">
+     <Slider.Template>
+      <ControlTemplate TargetType="Slider">
+       <Grid Background="Transparent">
+        <Border Background="#646B73" Height="4" CornerRadius="2" Margin="4,0"/>
+        <Track x:Name="PART_Track">
+         <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge"><RepeatButton.Template>
+           <ControlTemplate TargetType="RepeatButton"><Border Height="4" CornerRadius="2" Background="{StaticResource Sky}" Margin="4,0,-6,0"/></ControlTemplate>
+         </RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+         <Track.Thumb><Thumb Width="13" Cursor="Hand"><Thumb.Template>
+          <ControlTemplate TargetType="Thumb"><Ellipse Height="13" Width="13" Fill="White"/></ControlTemplate>
+         </Thumb.Template></Thumb></Track.Thumb>
+         <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge"><RepeatButton.Template>
+           <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+         </RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+        </Track>
+       </Grid>
+      </ControlTemplate>
+     </Slider.Template>
+    </Slider>
     <Button Name="Full" Style="{StaticResource Icon}" Content="&#xE740;" Margin="10,0,0,0" ToolTip="[[На весь экран|Full screen]]  (F11)"/>
    </StackPanel>
   </Grid>
