@@ -49,6 +49,19 @@ namespace Light {
                 dest=Path.Combine(dir,"cancel.mp4");
                 try {job.Save(dest,cancelled,null);} catch(OperationCanceledException){}
                 Check(!File.Exists(dest) && Directory.GetFiles(dir,".lve-*").Length==0,"cancel without partial file");
+                foreach(string ext in new[]{"mkv","mov","avi","webm"}){
+                    string path=Path.Combine(dir,"test."+ext);
+                    var codec=ext=="webm"?"libvpx-vp9 -deadline realtime -cpu-used 8":ext=="avi"?"mpeg4":"libx264";
+                    Tools.Run("ffmpeg","-v error -nostdin -f lavfi -i testsrc2=size=320x240:duration=2:rate=25 -c:v "+codec+" "+Tools.Quote(path),None);
+                    var media=Source.Open(path,None);
+                    var section=new Clip(media);section.Set(7,32);
+                    var exact=new Export{Width=320,Height=240,Mode=Mode.Exact,Clips=new[]{section}};
+                    var output=path+".mp4";
+                    exact.Save(output,None,null);
+                    var checkedVideo=Source.Open(output,None);
+                    Console.WriteLine("{0}: {1} in, {2} out, {3}s",ext,media.Count,checkedVideo.Count,checkedVideo.Duration);
+                    Check(media.Count==50 && checkedVideo.Count==25 && Math.Abs(checkedVideo.Duration-1)<0.05,ext+" trimming");
+                }
                 foreach(var f in Directory.GetFiles(".","*.mp4").Take(1)){
                     var local=Source.Open(f,None);
                     Console.WriteLine("Sample: {0}x{1} / {2} frames / {3} keys, {4}s",local.Width,local.Height,local.Count,local.Keys.Length,local.Duration);
@@ -63,6 +76,21 @@ namespace Light {
                         long size=new FileInfo(dest).Length;
                         Console.WriteLine("{0} bytes, {1}s, {2}/{3} frames",size,shortFile.Duration,shortFile.Count,span.Out-span.In);
                         Check(size<=20000000 && shortFile.Audio==local.Audio && Math.Abs(shortFile.Duration-span.Length)<0.05 && shortFile.Count==span.Out-span.In,"target size / original timestamps");
+                        if(job.CanCopy){
+                            job.Mode=Mode.Original;
+                            dest=Path.Combine(dir,"original.mp4");
+                            job.Save(dest,None,null);
+                            var original=Source.Open(dest,None);
+                            Console.WriteLine("Copy starts at {0}s, duration {1}s",job.PreviousKey,original.Duration);
+                            Check(original.Audio==local.Audio && original.Codec==local.Codec && Math.Abs(original.Duration-(span.End-job.PreviousKey))<0.08,"sample stream copy");
+                        }
+                        var tail=new Clip(local);tail.Set(local.Nearest(local.Duration-1.5),local.Count);
+                        var head=new Clip(m);head.Set(0,45);
+                        job=new Export{Clips=new[]{tail,head},Width=640,Height=360,Fps=30,Audio=true,Mode=Mode.Exact};
+                        dest=Path.Combine(dir,"mixed.mp4");
+                        job.Save(dest,None,null);
+                        var mixed=Source.Open(dest,None);
+                        Check(mixed.Width==640 && mixed.Height==360 && Math.Abs(mixed.Duration-job.Length)<0.07 && mixed.Audio,"sample tail + second recording head");
                     }
                 }
                 return 0;
