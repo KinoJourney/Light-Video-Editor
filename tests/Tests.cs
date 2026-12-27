@@ -19,6 +19,8 @@ namespace Light {
             try {
                 var m=Source.Open(Make(Path.Combine(dir,"video test 1.mp4"),true),None);
                 Check(m.Audio && m.Width==480 && m.Height==270 && m.Count==150 && m.Keys.Length==5,"av metadata and index");
+                var strip=Strip.Generate(m,None);
+                Check(strip.Frames!=null && strip.Wave!=null,"timeline thumbnails and waveform");
                 var c=new Clip(m);
                 c.Set(21,51);c.Slide(4.7,c.Length);
                 Check(c.In==120 && c.Out==150,"move selection, clamp to end");
