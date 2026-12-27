@@ -49,7 +49,8 @@ if (Test-Path 'src/Editor.cs') {
 }
 if ($Test) {
     Copy-Item -LiteralPath $api -Destination artifacts
-    & $csc @opts @refs @res /main:Light.Tests /out:artifacts/Tests.exe @src tests\Tests.cs
+    $tests = @(Get-ChildItem -LiteralPath tests -Filter *.cs | ForEach-Object {$_.FullName})
+    & $csc @opts @refs @res /main:Light.Tests /out:artifacts/Tests.exe @src @tests
     if ($LASTEXITCODE) {throw 'Test build failed'}
     $env:PATH = "$(Resolve-Path $dest);$env:PATH"
     & ./artifacts/Tests.exe

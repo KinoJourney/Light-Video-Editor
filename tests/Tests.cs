@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading;
 
 namespace Light {
-    class Tests {
+    partial class Tests {
         static void Check(bool ok,string name) { if (!ok) throw new Exception(name); Console.WriteLine("OK "+name); }
         static readonly CancellationToken None = CancellationToken.None;
         static string Make(string name, bool audio) {
@@ -46,6 +46,7 @@ namespace Light {
                 Check(m.Nearest(2.01)==60 && m.KeyBefore(2.44)==2,"seek and sync frame");
                 var other=Source.Open(Make(Path.Combine(dir,"ролик 2.mp4"),false),None);
                 Check(!other.Audio,"silent clip");
+                VerifyMontage(dir,m,other,catalog);
                 c.Set(30,90);
                 var job=new Export {Clips=new[]{c},Audio=true,Width=480,Height=270,Mode=Mode.Original};
                 var dest=Path.Combine(dir,"copy.mp4");

@@ -86,7 +86,7 @@ namespace Light {
         }
         public class SideData {public int rotation {get;set;}}
         public class Probe {public StreamData[] streams {get;set;} public StreamData format {get;set;}}
-        class Packet { public double Time; public bool Key; public long Size; }
+        class Packet { public double Time, Duration; public bool Key; public long Size; }
         public static Source Open(string path, CancellationToken token) {
             if (!System.IO.File.Exists(path)) throw new FileNotFoundException(path);
             string input=Tools.Quote(Path.GetFullPath(path));
@@ -100,11 +100,11 @@ namespace Light {
             var rate=(v.avg_frame_rate??"").Split('/');
             if (rate.Length==2 && Tools.Num(rate[1])>0) m.Fps=Tools.Num(rate[0])/Tools.Num(rate[1]);
             var packets=new List<Packet>();
-            Tools.Run("ffprobe","-v error -fflags +genpts -protocol_whitelist file -select_streams V:0 -show_packets -show_entries packet=pts_time,size,flags -of csv=p=0 "+input, token, line=>{
+            Tools.Run("ffprobe","-v error -fflags +genpts -protocol_whitelist file -select_streams V:0 -show_packets -show_entries packet=pts_time,duration_time,size,flags -of csv=p=0 "+input, token, line=>{
                 var f=line.Split(',');
                 long size; double pts;
-                if(f.Length>=3 && double.TryParse(f[0],NumberStyles.Float,Tools.Inv,out pts) && long.TryParse(f[1],out size) && !f[2].Contains("D"))
-                    packets.Add(new Packet {Time=pts,Key=f[2].Contains("K"),Size=size});
+                if(f.Length>=4 && double.TryParse(f[0],NumberStyles.Float,Tools.Inv,out pts) && long.TryParse(f[2],out size) && !f[3].Contains("D"))
+                    packets.Add(new Packet {Time=pts,Duration=Tools.Num(f[1]),Key=f[3].Contains("K"),Size=size});
             });
             if(packets.Count==0) throw new InvalidDataException("Missing video timestamps");
             packets.Sort((l,r)=>l.Time.CompareTo(r.Time));
@@ -121,7 +121,10 @@ namespace Light {
                 bytes+=frame.Size;
             }
             double last=times[times.Count-1];
-            if (m.Duration<=last || (last>0 && m.Duration-last>1.5)) m.Duration=last+1/(m.Fps>0?m.Fps:30);
+            if (m.Duration<=last || (last>0 && m.Duration-last>1.5 && Tools.Num(v.duration)<=0)) {
+                double hold=packets[packets.Count-1].Duration;
+                m.Duration=last+(hold>0?hold:1/(m.Fps>0?m.Fps:30));
+            }
             if(m.Fps<=0) m.Fps=times.Count/m.Duration;
             times.Add(m.Duration);sizes.Add(bytes);
             m.Times=times.ToArray();m.Keys=keys.ToArray();m.Bytes=sizes.ToArray();
