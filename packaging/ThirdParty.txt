@@ -1,4 +1,4 @@
-Light Video Editor 0.2.0 - Windows x64
+Light Video Editor 0.3.0 - Windows x64
 
 FFmpeg and FFprobe 9.1 essentials (external executables)
 Build https://www.gyan.dev/ffmpeg/builds/

@@ -12,7 +12,7 @@ using System.Windows.Media;
 
 [assembly: AssemblyTitle("Light Video Editor")]
 [assembly: AssemblyProduct("Light Video Editor")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 namespace Light {
     internal class Preferences {
         public bool English {get;set;}

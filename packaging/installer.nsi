@@ -6,7 +6,7 @@ OutFile "..\artifacts\LightVideoEditor-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Light Video Editor"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
-!define LVE_VERSION "0.2.0"
+!define LVE_VERSION "0.3.0"
 BrandingText "Light Video Editor ${LVE_VERSION}"
 !define MUI_ICON "..\src\editor.ico"
 !define MUI_UNICON "..\src\editor.ico"
