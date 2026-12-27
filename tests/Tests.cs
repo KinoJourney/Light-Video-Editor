@@ -21,6 +21,7 @@ namespace Light {
                 Check(m.Audio && m.Width==480 && m.Height==270 && m.Count==150 && m.Keys.Length==5,"av metadata and index");
                 var strip=Strip.Generate(m,None);
                 Check(strip.Frames!=null && strip.Wave!=null,"timeline thumbnails and waveform");
+                if(Environment.GetEnvironmentVariable("LVE_UI")=="1")Editor.Verify(m);
                 var c=new Clip(m);
                 c.Set(21,51);c.Slide(4.7,c.Length);
                 Check(c.In==120 && c.Out==150,"move selection, clamp to end");
@@ -67,6 +68,71 @@ namespace Light {
                 return 0;
             } catch(Exception e) {Console.WriteLine(e);return 1;}
             finally {Tools.Clean(dir);}
+        }
+    }
+}
+namespace Light {
+    using System.Windows;
+    using System.Windows.Threading;
+    using System.Windows.Media;
+    using System.Windows.Media.Imaging;
+    using System.Threading.Tasks;
+
+    internal partial class Editor {
+        static void Capture(Window w,string file) {
+            w.UpdateLayout();
+            var bitmap=new RenderTargetBitmap((int)w.ActualWidth,(int)w.ActualHeight,96,96,PixelFormats.Pbgra32);
+            bitmap.Render(w);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));
+            using(var output=File.Create("artifacts/"+file+".png"))png.Save(output);
+        }
+        static async Task WaitFor(Func<bool> ready,string action) {
+            for(int i=0;i<100 && !ready();i++)await Task.Delay(100);
+            if(!ready())throw new Exception(action);
+            Console.WriteLine("OK "+action);
+        }
+        public static void Verify(Source m) {
+            Exception failure=null;
+            var app=new Application();
+            Ui.Theme();
+            var original=Ui.Settings;
+            Ui.Settings=new Preferences();
+            var edit=new Editor();
+            var w=edit.Window;
+            w.ShowInTaskbar=false;
+            w.ShowActivated=false;
+            w.Loaded+=async (o,e)=>{
+                try {
+                    await Task.Delay(150);
+                    Capture(w,"empty");
+                    edit.Import(new[]{m.File},false);
+                    await WaitFor(()=>edit.video!=null && edit.video.Ready,"load video in mpv");
+                    edit.current.Set(30,90);edit.Seek(57);edit.Pin();
+                    await WaitFor(()=>Math.Abs(edit.video.Tick()-1.9)<0.02,"mpv: frame 57");
+                    edit.Seek(58);
+                    await WaitFor(()=>Math.Abs(edit.video.Tick()-58.0/30)<0.01,"mpv: adjacent frame");
+                    edit.Play(false);
+                    await WaitFor(()=>edit.current.Cursor>62,"mpv playback");
+                    edit.Pause();edit.Seek(57);
+                    await WaitFor(()=>edit.strips[edit.current.Media]!=null,"strip displayed");
+                    Capture(w,"editor");
+                    var job=new Export{Width=m.Width,Height=m.Height,Audio=true,Clips=edit.clips.ToArray()};
+                    var modal=new ExportDialog(w,job);
+                    var inspect=w.Dispatcher.BeginInvoke(new Action(()=>{
+                        var dialog=w.OwnedWindows[0];Capture(dialog,"export");dialog.Close();
+                    }),DispatcherPriority.ApplicationIdle);
+                    modal.Show();
+                    await inspect;
+                    Ui.Settings.English=true;
+                    var english=(Window)Ui.Resource("Main");
+                    if(((System.Windows.Controls.Button)english.FindName("Pick")).Content.ToString()!="Choose video")throw new Exception("Localization");
+                    english.Close();
+                    Console.WriteLine("OK export dialog and EN localization");
+                } catch(Exception ex){failure=ex;}
+                finally {Ui.Settings=original;edit.SkipSave=true;w.Close();}
+            };
+            app.Run(w);
+            if(failure!=null)throw failure;
         }
     }
 }
