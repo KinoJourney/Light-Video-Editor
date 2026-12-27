@@ -88,6 +88,12 @@ namespace Light {
                 string tempo=c.OutputLength<0.1 && c.Speed>1 ? Tempo(c.Speed) :
                     ",rubberband=tempo="+N(c.Speed)+":window=short:transients=crisp:channels=together";
                 chain+=",apad=pad_dur=0.1"+tempo;
+                // At 48 kHz the short window advances slow transients by part of a 512-sample block.
+                // Compensate for the stretched part without shifting normal or accelerated audio.
+                if(c.Speed<1 && c.OutputLength>=0.1) {
+                    int delay=(int)Math.Round(512*(1/c.Speed-1));
+                    chain+=",adelay="+delay+"S:all=1";
+                }
             }
             double duration=timed?frames[index]/fps:c.Length;
             return chain+",apad,atrim=duration="+N(duration)+",asetpts=N/SR/TB[a"+index+"]";

@@ -69,7 +69,7 @@ namespace Light {
             long limit=(long)(Megabytes*1000000);
             bool limited=Mode==Mode.Limited;
             int total=(int)Math.Min(121000,limit*8/length/1000*0.965);
-            int audioRate=total<450?64:total<1200?96:160;
+            int audioRate=!limited?192:total<450?64:total<1200?96:160;
             int rate=limited?Math.Min(120000,total-(graph.Audio?audioRate:0)):0;
             try {
                 for(int attempt=0;attempt<4;attempt++){
