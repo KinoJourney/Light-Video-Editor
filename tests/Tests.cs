@@ -21,6 +21,15 @@ namespace Light {
                 Check(!empty.Active.Any() && empty.Speeds.Single()==1,"editor defaults without plugins");
                 File.WriteAllText(Path.Combine(dir,"broken.lve.dll"),"invalid library");
                 Check(new PluginCatalog(dir,null).Errors.Count==1,"isolate invalid plugin");
+                var catalog=new PluginCatalog(Path.Combine(Tools.Folder,"Plugins"),null);
+                Check(!catalog.Errors.Any() && catalog.Installed.Count==5,"load five plugin DLLs");
+                Check(catalog.Speeds.SequenceEqual(new[]{0.25,0.5,0.75,1,1.25,1.5,2,3,4}) && catalog.Effects.Count()==8,"speed and effect registry");
+                Check(catalog.Transitions.Count()==12,"expanded transition presets");
+                catalog.Disabled.Add("transition-pack");
+                Check(catalog.Transitions.Count()==3,"base transitions work independently");
+                catalog.Disabled.Clear();catalog.Disabled.Add("transitions");catalog.Disabled.Add("slow-motion");
+                Check(!catalog.Transitions.Any() && catalog.Speeds.Min()==1,"dependent pack and slow motion disabled independently");
+                catalog.Disabled.Clear();
                 var blank=new Clip(Source.Black(2.5,1920,1080,30));
                 Check(!blank.Media.Audio && blank.Media.IsBlank && blank.Out==75 && blank.Media.File==null,"generated black source without audio");
                 var altered=blank.Copy();altered.Speed=0.5;
