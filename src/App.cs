@@ -20,6 +20,7 @@ namespace Light {
         public double Volume {get;set;}
         public string Folder {get;set;}
         public bool Audio {get;set;}
+        public string[] DisabledPlugins {get;set;}
         public Preferences(){ Limit=20; Volume=70; Audio=true; Folder=Environment.GetFolderPath(Environment.SpecialFolder.MyVideos); }
         static readonly string PathName=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LightVideoEditor","settings.json");
         public static Preferences Load(){

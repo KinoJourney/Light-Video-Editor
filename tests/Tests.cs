@@ -17,6 +17,10 @@ namespace Light {
             Tools.Folder=Path.GetFullPath("artifacts/app");
             string dir=Tools.Temp();
             try {
+                var empty=new PluginCatalog(Path.Combine(dir,"no-modules"),null);
+                Check(!empty.Active.Any() && empty.Speeds.Single()==1,"editor defaults without plugins");
+                File.WriteAllText(Path.Combine(dir,"broken.lve.dll"),"invalid library");
+                Check(new PluginCatalog(dir,null).Errors.Count==1,"isolate invalid plugin");
                 var blank=new Clip(Source.Black(2.5,1920,1080,30));
                 Check(!blank.Media.Audio && blank.Media.IsBlank && blank.Out==75 && blank.Media.File==null,"generated black source without audio");
                 var altered=blank.Copy();altered.Speed=0.5;

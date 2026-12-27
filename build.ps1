@@ -31,11 +31,24 @@ foreach ($a in 'WindowsBase','PresentationCore','PresentationFramework') { $refs
 $src = @(Get-ChildItem -LiteralPath src -Recurse -Filter *.cs | ForEach-Object {$_.FullName})
 $res = @(Get-ChildItem -LiteralPath src -Recurse -Filter *.xaml | ForEach-Object {"/resource:$($_.FullName),$($_.Name)"})
 $opts = @('/nologo','/platform:x64','/optimize+','/codepage:65001','/utf8output')
+$api = "$dest/Light.PluginApi.dll"
+& $csc @opts /target:library "/out:$api" sdk\PluginApi.cs
+if ($LASTEXITCODE) {throw 'Plugin API build failed'}
+$refs += "/r:$api"
+New-Item -ItemType Directory -Force -Path "$dest/Plugins" | Out-Null
+if (Test-Path plugins) {
+    foreach ($module in Get-ChildItem -LiteralPath plugins -Filter *.cs) {
+        $library = "$dest/Plugins/$($module.BaseName).lve.dll"
+        & $csc @opts /target:library "/r:$api" "/out:$library" $module.FullName
+        if ($LASTEXITCODE) {throw "Module build failed: $module"}
+    }
+}
 if (Test-Path 'src/Editor.cs') {
     & $csc @opts @refs @res /target:winexe "/out:$dest/LightVideoEditor.exe" /win32manifest:src/app.manifest /win32icon:src/editor.ico @src
     if ($LASTEXITCODE) {throw 'Build failed'}
 }
 if ($Test) {
+    Copy-Item -LiteralPath $api -Destination artifacts
     & $csc @opts @refs @res /main:Light.Tests /out:artifacts/Tests.exe @src tests\Tests.cs
     if ($LASTEXITCODE) {throw 'Test build failed'}
     $env:PATH = "$(Resolve-Path $dest);$env:PATH"
