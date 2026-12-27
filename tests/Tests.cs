@@ -17,6 +17,10 @@ namespace Light {
             Tools.Folder=Path.GetFullPath("artifacts/app");
             string dir=Tools.Temp();
             try {
+                var blank=new Clip(Source.Black(2.5,1920,1080,30));
+                Check(!blank.Media.Audio && blank.Media.IsBlank && blank.Out==75 && blank.Media.File==null,"generated black source without audio");
+                var altered=blank.Copy();altered.Speed=0.5;
+                Check(altered.OutputLength==5 && blank.OutputLength==2.5,"source and output durations");
                 var m=Source.Open(Make(Path.Combine(dir,"video test 1.mp4"),true),None);
                 Check(m.Audio && m.Width==480 && m.Height==270 && m.Count==150 && m.Keys.Length==5,"av metadata and index");
                 var strip=Strip.Generate(m,None);

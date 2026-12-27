@@ -52,8 +52,8 @@ namespace Light {
     internal sealed class Source {
         public string File, Codec, AudioCodec;
         public int Width, Height;
-        public double Fps, Duration;
-        public bool Audio;
+        public double Fps, Duration, VideoOffset;
+        public bool Audio, IsBlank;
         public double[] Times, Keys;
         public long[] Bytes;
         public readonly SortedSet<int> Pins = new SortedSet<int>();
@@ -70,10 +70,18 @@ namespace Light {
             int i=Array.BinarySearch(Keys,t);
             return i>=0 ? t : (~i==0 ? 0 : Keys[~i-1]);
         }
+        public static Source Black(double seconds,int width,int height,double fps) {
+            double rate=fps>0 && fps<=240 ? fps : 30;
+            int frames=Math.Max(1,(int)Math.Round(Math.Min(600,seconds)*rate));
+            var m=new Source {IsBlank=true,Width=width,Height=height,Fps=rate,Duration=frames/rate,
+                Times=new double[frames+1],Keys=new[]{0.0},Bytes=new long[frames+1]};
+            for(int i=0;i<=frames;i++)m.Times[i]=i/rate;
+            return m;
+        }
         public class StreamData {
             public string codec_type {get;set;} public string codec_name {get;set;}
             public int width {get;set;} public int height {get;set;}
-            public string avg_frame_rate {get;set;} public string duration {get;set;}
+            public string avg_frame_rate {get;set;} public string duration {get;set;} public string start_time {get;set;}
             public SideData[] side_data_list {get;set;} public Dictionary<string,int> disposition {get;set;}
         }
         public class SideData {public int rotation {get;set;}}
@@ -82,7 +90,7 @@ namespace Light {
         public static Source Open(string path, CancellationToken token) {
             if (!System.IO.File.Exists(path)) throw new FileNotFoundException(path);
             string input=Tools.Quote(Path.GetFullPath(path));
-            string json=Tools.Run("ffprobe","-v error -protocol_whitelist file -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate,duration:stream_disposition=attached_pic:stream_side_data=rotation:format=duration -of json "+input,token);
+            string json=Tools.Run("ffprobe","-v error -protocol_whitelist file -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate,duration:stream_disposition=attached_pic:stream_side_data=rotation:format=duration,start_time -of json "+input,token);
             var p=new JavaScriptSerializer().Deserialize<Probe>(json);
             var v=p.streams.FirstOrDefault(x=>x.codec_type=="video" && (x.disposition==null || !x.disposition.ContainsKey("attached_pic") || x.disposition["attached_pic"]==0));
             if(v==null || v.width<=0 || v.height<=0) throw new InvalidDataException("No video stream");
@@ -101,8 +109,9 @@ namespace Light {
             if(packets.Count==0) throw new InvalidDataException("Missing video timestamps");
             packets.Sort((l,r)=>l.Time.CompareTo(r.Time));
             double origin=packets[0].Time;
+            m.VideoOffset=Math.Max(0,origin-Tools.Num(p.format.start_time));
             m.Duration=Tools.Num(v.duration);
-            if(m.Duration<=0) m.Duration=Tools.Num(p.format.duration);
+            if(m.Duration<=0) m.Duration=Tools.Num(p.format.duration)-m.VideoOffset;
             var times=new List<double>(); var keys=new List<double>(); var sizes=new List<long>();
             long bytes=0;
             foreach(var frame in packets) {
@@ -124,6 +133,10 @@ namespace Light {
     internal sealed class Clip {
         public Source Media;
         public int In, Out, Cursor;
+        public double Speed=1, TransitionSeconds=0.5;
+        public string Effect {get;set;}
+        public string Transition {get;set;}
+        public double OutputLength {get{return Length/Speed;}}
         public Clip(Source media) {Media=media;Out=media.Count;}
         public double Start {get{return Media.Times[In];}}
         public double End {get{return Media.Times[Out];}}
