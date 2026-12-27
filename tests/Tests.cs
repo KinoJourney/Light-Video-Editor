@@ -7,6 +7,12 @@ namespace Light {
     partial class Tests {
         static void Check(bool ok,string name) { if (!ok) throw new Exception(name); Console.WriteLine("OK "+name); }
         static readonly CancellationToken None = CancellationToken.None;
+        static string MakeSolid(string folder,string name,string color,int seconds,int rate) {
+            var file=Path.Combine(folder,name+".mp4");
+            Tools.Run("ffmpeg","-v error -nostdin -f lavfi -i color=c="+color+":s=320x180:r="+rate+":d="+seconds+
+                " -c:v libx264 -pix_fmt yuv420p "+Tools.Quote(file),None);
+            return file;
+        }
         static string Make(string name, bool audio) {
             var args="-nostdin -loglevel error -y -f lavfi -i testsrc2=size=480x270:rate=30:duration=5 ";
             if(audio) args+="-f lavfi -i anullsrc=r=48000:cl=stereo:d=5 -c:a aac ";
@@ -38,7 +44,6 @@ namespace Light {
                 Check(m.Audio && m.Width==480 && m.Height==270 && m.Count==150 && m.Keys.Length==5,"av metadata and index");
                 var strip=Strip.Generate(m,None);
                 Check(strip.Frames!=null && strip.Wave!=null,"timeline thumbnails and waveform");
-                if(Environment.GetEnvironmentVariable("LVE_UI")=="1")Editor.Verify(m);
                 var c=new Clip(m);
                 c.Set(21,51);c.Slide(4.7,c.Length);
                 Check(c.In==120 && c.Out==150,"move selection, clamp to end");
@@ -46,6 +51,8 @@ namespace Light {
                 Check(m.Nearest(2.01)==60 && m.KeyBefore(2.44)==2,"seek and sync frame");
                 var other=Source.Open(Make(Path.Combine(dir,"ролик 2.mp4"),false),None);
                 Check(!other.Audio,"silent clip");
+                if(Environment.GetEnvironmentVariable("LVE_UI")=="1")
+                    Editor.Verify(m,other,MakeSolid(dir,"third","blue",1,25),MakeSolid(dir,"longer","white",6,24));
                 VerifyMontage(dir,m,other,catalog);
                 c.Set(30,90);
                 var job=new Export {Clips=new[]{c},Audio=true,Width=480,Height=270,Mode=Mode.Original};
@@ -148,13 +155,13 @@ namespace Light {
             if(!ready())throw new Exception(action);
             Console.WriteLine("OK "+action);
         }
-        public static void Verify(Source m) {
+        public static void Verify(Source m,Source other,string third,string replacement) {
             Exception failure=null;
             var app=new Application();
             Ui.Theme();
             var original=Ui.Settings;
-            Ui.Settings=new Preferences();
-            var edit=new Editor();
+            Ui.Settings=new Preferences{Folder=Path.GetDirectoryName(m.File),Volume=0};
+            var edit=new Editor{SkipSave=true};
             var w=edit.Window;
             w.ShowInTaskbar=false;
             w.ShowActivated=false;
@@ -162,7 +169,7 @@ namespace Light {
                 try {
                     await Task.Delay(150);
                     Capture(w,"empty");
-                    edit.Import(new[]{m.File},false);
+                    await edit.ImportFiles(new[]{m.File});
                     await WaitFor(()=>edit.video!=null && edit.video.Ready,"load video in mpv");
                     edit.current.Set(30,90);edit.Seek(57);edit.Pin();
                     await WaitFor(()=>Math.Abs(edit.video.Tick()-1.9)<0.02,"mpv: frame 57");
@@ -181,6 +188,9 @@ namespace Light {
                     modal.Show();
                     await inspect;
                     await edit.VerifyPluginUI();
+                    var session=TestWindow();
+                    try{await session.VerifyImportUI(m,other,third,replacement);}
+                    finally{session.Window.Close();}
                     Ui.Settings.English=true;
                     var english=(Window)Ui.Resource("Main");
                     if(((System.Windows.Controls.Button)english.FindName("Pick")).Content.ToString()!="Choose video")throw new Exception("Localization");
