@@ -90,7 +90,17 @@ namespace Light {
             Seek(box.Name=="Start"?current.In:current.Out-1);
         }
         void KeyDown(object sender,KeyEventArgs e){
-            if(busy)return;
+            if(busy){
+                if(e.Key==Key.Escape && import!=null){e.Handled=true;import.Cancel();}
+                return;
+            }
+            if(Keyboard.Modifiers==ModifierKeys.Control && (e.Key==Key.O || e.Key==Key.R || e.Key==Key.N)){
+                e.Handled=true;
+                if(e.IsRepeat)return;
+                Keyboard.ClearFocus();
+                if(e.Key==Key.N)NewWindow();else Pick(e.Key==Key.R);
+                return;
+            }
             var box=Keyboard.FocusedElement as TextBox;
             if(box!=null) {
                 if(e.Key==Key.Escape || e.Key==Key.Enter){
@@ -99,7 +109,6 @@ namespace Light {
                 }
                 return;
             }
-            if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.O){e.Handled=true;Pick(false);return;}
             if(current==null)return;
             e.Handled=true;
             switch(e.Key) {

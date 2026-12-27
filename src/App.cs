@@ -71,7 +71,7 @@ namespace Light {
                 Ui.Theme();
                 var editor=new Editor();
                 app.DispatcherUnhandledException+=(o,e)=>{Ui.Error(app.MainWindow,e.Exception);e.Handled=true;};
-                if(args.Length>0)editor.Window.Loaded+=(o,e)=>editor.Import(args,false);
+                if(args.Length>0)editor.Window.Loaded+=(o,e)=>editor.Import(args);
                 app.Run(editor.Window);
             } catch(Exception e) {MessageBox.Show(e.Message,"Light Video Editor");}
         }

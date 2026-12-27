@@ -13,9 +13,10 @@
     <Path Data="M0,1H23 V13 M0,1 V21 H13 M5,2V20 M0,7H5 M0,14H5 M6,6H22 M6,16H14 M16,12 L24,21 M24,12 L16,21" Stroke="{StaticResource Sky}" StrokeThickness="1.55" VerticalAlignment="Center"/>
     <TextBlock Text="Light Video Editor" FontSize="16" FontWeight="SemiBold" Margin="12,0,18,0"/>
     <Border Width="1" Background="#46484D" Height="22" Margin="0,0,7,0"/>
-    <Button Name="Open" ToolTip="Ctrl + O"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE8E5;" Margin="0,0,8,0"/><TextBlock Text="[[Открыть|Open]]"/></StackPanel></Button>
+    <Button Name="Open" Padding="9,5"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE8E5;" Margin="0,0,8,0"/><TextBlock Name="OpenText" Text="[[Открыть|Open]]"/></StackPanel></Button>
+    <Button Name="FileMenu" Style="{StaticResource Icon}" Content="&#xE70D;" FontSize="11" MinWidth="25" Padding="5,4" ToolTip="[[Действия с файлами|File actions]]"/>
    </StackPanel>
-   <TextBlock Name="TitleText" Margin="340,0,350,0" TextAlignment="Center" Foreground="#D6DCE5" TextTrimming="CharacterEllipsis"/>
+   <TextBlock Name="TitleText" Margin="355,0,340,0" TextAlignment="Center" Foreground="#D6DCE5" TextTrimming="CharacterEllipsis"/>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,5,0">
     <Button Name="Modules" Content="[[Плагины|Plugins]]"/>
     <Button Name="Help" Style="{StaticResource Icon}" Content="&#xE897;" ToolTip="[[Горячие клавиши|Shortcuts]]"/>
@@ -25,14 +26,21 @@
     <Button Name="Exit" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="13" Width="42"/>
    </StackPanel>
   </Grid>
-  <DockPanel Name="Fragments" Grid.Row="1" Background="#24272C" Visibility="Collapsed" Height="45" LastChildFill="True">
+  <StackPanel Grid.Row="1">
+  <DockPanel Name="Fragments" Background="#24272C" Visibility="Collapsed" Height="45" LastChildFill="True">
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,4,12,4">
+    <Button Name="Replace" Content="[[Заменить фрагмент…|Replace clip…]]" ToolTip="[[Заменить только выбранный фрагмент|Replace the selected clip only]]   ·   Ctrl + R"/>
     <Button Name="Earlier" Style="{StaticResource Icon}" Content="&#xE76B;" ToolTip="[[Сдвинуть влево|Move left]]"/>
     <Button Name="Later" Style="{StaticResource Icon}" Content="&#xE76C;" ToolTip="[[Сдвинуть вправо|Move right]]"/>
     <Button Name="Remove" Style="{StaticResource Icon}" Content="&#xE74D;" ToolTip="[[Убрать фрагмент|Remove clip]]"/>
    </StackPanel>
    <ScrollViewer Name="TabsScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel Name="Tabs" Orientation="Horizontal" Margin="12,6"/></ScrollViewer>
   </DockPanel>
+  <DockPanel Name="OutsideRange" Visibility="Collapsed" Background="#273D4B" LastChildFill="True" Margin="0">
+   <Button Name="DismissRange" DockPanel.Dock="Right" Content="&#xE8BB;" Style="{StaticResource Icon}" FontSize="11" ToolTip="[[Закрыть|Dismiss]]"/>
+   <TextBlock Margin="18,2,8,2" TextWrapping="Wrap" Text="[[Старый диапазон за пределами нового видео. Выбран весь файл. Ctrl + Z отменит замену.|The old selection starts past the new video’s end. The entire file is selected. Ctrl + Z undoes the replacement.]]"/>
+  </DockPanel>
+  </StackPanel>
   <Grid Grid.Row="2" Background="#0C0D10" Name="Stage">
    <Grid Name="Video"/>
    <Viewbox Name="BlackStage" Visibility="Collapsed" Stretch="Uniform">

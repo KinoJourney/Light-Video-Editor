@@ -10,7 +10,6 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Win32;
 
 namespace Light {
     internal partial class Editor {
@@ -39,7 +38,9 @@ namespace Light {
         void VisibleData(){
             bool enabled=current!=null && !busy;
             foreach(string k in new[]{"Transport","Editing","Footer","Fragments"})Find<FrameworkElement>(k).IsEnabled=enabled;
-            B("Open").IsEnabled=B("Pick").IsEnabled=B("CreateBlack").IsEnabled=B("Modules").IsEnabled=B("Language").IsEnabled=!busy;
+            B("Open").IsEnabled=B("FileMenu").IsEnabled=B("Pick").IsEnabled=B("CreateBlack").IsEnabled=B("Modules").IsEnabled=B("Language").IsEnabled=!busy;
+            Find<TextBlock>("OpenText").Text=current==null?T("Открыть","Open"):T("Добавить","Add");
+            B("Open").ToolTip=(current==null?T("Открыть видео","Open video"):T("Добавить файлы в конец монтажа","Add files to the end of this edit"))+"   ·   Ctrl + O";
             Hide("Empty",current!=null);
             Hide("Fragments",clips.Count<2 || fullscreen);
             B("Undo").IsEnabled=undo.Count>0;
@@ -55,9 +56,15 @@ namespace Light {
             };
             Find<Grid>("Header").MouseLeftButtonDown+=(o,e)=>{if(e.ClickCount==2)Maximize();else Window.DragMove();};
             On("Max",Maximize);On("Exit",()=>Window.Close());On("Min",()=>Window.WindowState=WindowState.Minimized);
-            On("Open",()=>Pick(false));On("Pick",()=>Pick(false));
+            On("Open",()=>Pick());On("Pick",()=>Pick());
+            On("Replace",()=>Pick(true));On("DismissRange",()=>Hide("OutsideRange",true));
+            On("FileMenu",()=>{
+                var options=new List<string>{T("Новое окно   ·   Ctrl + N","New window   ·   Ctrl + N")};
+                if(current!=null)options.Add(T("Заменить фрагмент…   ·   Ctrl + R","Replace clip…   ·   Ctrl + R"));
+                Menu("FileMenu",options.ToArray(),i=>{if(i==0)NewWindow();else Pick(true);});
+            });
             Window.PreviewDragOver+=(o,e)=>{e.Effects=!busy && e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
-            Window.Drop+=(o,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null)Import(files,current!=null);};
+            Window.Drop+=(o,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null)Import(files);};
             Find<Grid>("Axis").Children.Add(timeline);
             timeline.Remember=Remember;timeline.Seek=Seek;
             timer.Tick+=(o,e)=>Tick();
@@ -74,7 +81,7 @@ namespace Light {
             ConnectPlugins();
             On("CreateBlack",AddBlack);
             On("Add",()=>Menu("Add",new[]{T("Из другого файла…","From another file…"),T("Чёрный экран","Black screen"),T("Из текущего видео","From this video")}.Take(current.Media.IsBlank?2:3).ToArray(),i=>{
-                if(i==0)Pick(true);
+                if(i==0)Pick();
                 else if(i==1)AddBlack();
                 else{Remember();var c=new Clip(current.Media);clips.Add(c);Select(c);}
             }));
@@ -131,14 +138,14 @@ namespace Light {
             pop.IsOpen=true;
         }
         void Help(){
-            MessageBox.Show(Window,T("Ctrl + пробел    Просмотр всего монтажа\n","Ctrl + Space    Preview full edit\n")+T(
-                "Пробел    Воспроизведение / пауза\nShift + пробел    Просмотр фрагмента\n←  →    По одному кадру\nI  /  O    Начало / конец (включая кадр)\nEnter    Отметить кадр пином\nЛКМ / ПКМ по пину    Перейти / удалить\nShift    Временно отключить прилипание\nCtrl + перетаскивание    Новое выделение\nКолесо    Масштаб под курсором\nДвойной щелчок по линейке    Сброс масштаба\nCtrl + Z    Отменить\nCtrl + O / Ctrl + E    Открыть / экспорт\nF11 / Esc    Развернуть / вернуться",
-                "Space    Play / pause\nShift + Space    Play selection\n←  →    Step one frame\nI  /  O    Set start / end (inclusive)\nEnter    Pin frame\nLeft / right click a pin    Jump / remove\nShift    Temporarily disable snapping\nCtrl + drag    New selection\nMouse wheel    Zoom around pointer\nDouble-click ruler    Reset zoom\nCtrl + Z    Undo\nCtrl + O / Ctrl + E    Open / export\nF11 / Esc    Expand / restore"),T("Горячие клавиши","Shortcuts"));
+            MessageBox.Show(Window,T("Ctrl + N    Новое окно\nCtrl + O    Добавить видео\nCtrl + R    Заменить выбранный фрагмент\nCtrl + пробел    Просмотр всего монтажа\n","Ctrl + N    New window\nCtrl + O    Add video\nCtrl + R    Replace selected clip\nCtrl + Space    Preview full edit\n")+T(
+                "Пробел    Воспроизведение / пауза\nShift + пробел    Просмотр фрагмента\n←  →    По одному кадру\nI  /  O    Начало / конец (включая кадр)\nEnter    Отметить кадр пином\nЛКМ / ПКМ по пину    Перейти / удалить\nShift    Временно отключить прилипание\nCtrl + перетаскивание    Новое выделение\nКолесо    Масштаб под курсором\nДвойной щелчок по линейке    Сброс масштаба\nCtrl + Z    Отменить\nCtrl + E    Экспорт\nF11 / Esc    Развернуть / вернуться",
+                "Space    Play / pause\nShift + Space    Play selection\n←  →    Step one frame\nI  /  O    Set start / end (inclusive)\nEnter    Pin frame\nLeft / right click a pin    Jump / remove\nShift    Temporarily disable snapping\nCtrl + drag    New selection\nMouse wheel    Zoom around pointer\nDouble-click ruler    Reset zoom\nCtrl + Z    Undo\nCtrl + E    Export\nF11 / Esc    Expand / restore"),T("Горячие клавиши","Shortcuts"));
         }
         void Language(bool en){
             if(en==prefs.English)return;
-            prefs.English=en;prefs.Save();Pause();
-            var next=new Editor{first=first,width=width,height=height,fps=fps};
+            prefs.English=en;if(!SkipSave)prefs.Save();Pause();
+            var next=new Editor{first=first,width=width,height=height,fps=fps,SkipSave=SkipSave};
             next.clips.AddRange(clips);
             foreach(var change in undo.Reverse())next.undo.Push(change);
             foreach(var pair in strips)if(pair.Value!=null)next.strips[pair.Key]=pair.Value;
@@ -148,40 +155,6 @@ namespace Light {
             Application.Current.MainWindow=next.Window;next.Window.Show();
             if(current!=null)next.Select(current);
             Window.Close();
-        }
-        void Pick(bool append) {
-            var d=new OpenFileDialog{Multiselect=true,Filter=T("Видео","Video")+"|*.mp4;*.mov;*.mkv;*.webm;*.avi;*.m4v;*.wmv;*.ts;*.m2ts;*.flv;*.mts;*.mpg;*.mpeg|"+T("Все файлы","All files")+"|*.*"};
-            if(d.ShowDialog(Window)==true) Import(d.FileNames,append);
-        }
-        public async void Import(string[] files,bool append){
-            if(busy || files.Length==0)return;
-            if(current!=null && !append && MessageBox.Show(Window,T("Заменить текущие фрагменты новым видео?","Replace current clips with the new video?"),"Light Video Editor",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
-            Pause();busy=true;VisibleData();
-            var title=Find<TextBlock>("TitleText");
-            string old=title.Text;
-            title.Text=T("Чтение видео…","Reading video…");
-            try {
-                var sources=new List<Source>();
-                foreach(string file in files){
-                    string path=Path.GetFullPath(file);
-                    var media=sources.Concat(append?clips.Select(c=>c.Media):Enumerable.Empty<Source>()).FirstOrDefault(m=>string.Equals(m.File,path,StringComparison.OrdinalIgnoreCase));
-                    sources.Add(media ?? await Task.Run(()=>Source.Open(path,lifetime.Token)));
-                }
-                if(lifetime.IsCancellationRequested)return;
-                if(!append || first==null) {
-                    first=sources[0];width=first.Width;height=first.Height;fps=0;
-                    clips.Clear();undo.Clear();strips.Clear();
-                } else {
-                    Remember();
-                    if(first.IsBlank) {
-                        first=sources[0];width=first.Width;height=first.Height;fps=0;
-                    }
-                }
-                int index=clips.Count;
-                clips.AddRange(sources.Select(m=>new Clip(m)));
-                Select(clips[index]);
-            } catch(OperationCanceledException){} catch(Exception ex){title.Text=old;Ui.Error(Window,ex);}
-            finally{busy=false;VisibleData();}
         }
         async void GetStrip(Source m){
             try{
@@ -215,6 +188,7 @@ namespace Light {
         void Select(Clip c) {
             Pause();
             var previous=current;current=c;
+            Hide("OutsideRange",true);
             VisibleData();
             var blank=c.Media.IsBlank;
             Hide("Video",blank);Hide("BlackStage",!blank);
