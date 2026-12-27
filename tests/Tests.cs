@@ -66,6 +66,9 @@ namespace Light {
                 dest=Path.Combine(dir,"cancel.mp4");
                 try {job.Save(dest,cancelled,null);} catch(OperationCanceledException){}
                 Check(!File.Exists(dest) && Directory.GetFiles(dir,".lve-*").Length==0,"cancel without partial file");
+                string interleaved=Path.Combine(dir,"bframes.avi");
+                Tools.Run("ffmpeg","-v error -nostdin -f lavfi -i testsrc2=size=320x180:rate=30:duration=4 -c:v mpeg4 -bf 2 "+Tools.Quote(interleaved),None);
+                Check(Source.Open(interleaved,None).Count==120,"reconstruct missing AVI presentation timestamps");
                 foreach(string ext in new[]{"mkv","mov","avi","webm"}){
                     string path=Path.Combine(dir,"test."+ext);
                     var codec=ext=="webm"?"libvpx-vp9 -deadline realtime -cpu-used 8":ext=="avi"?"mpeg4":"libx264";

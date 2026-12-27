@@ -100,7 +100,7 @@ namespace Light {
             var rate=(v.avg_frame_rate??"").Split('/');
             if (rate.Length==2 && Tools.Num(rate[1])>0) m.Fps=Tools.Num(rate[0])/Tools.Num(rate[1]);
             var packets=new List<Packet>();
-            Tools.Run("ffprobe","-v error -protocol_whitelist file -select_streams V:0 -show_packets -show_entries packet=pts_time,size,flags -of csv=p=0 "+input, token, line=>{
+            Tools.Run("ffprobe","-v error -fflags +genpts -protocol_whitelist file -select_streams V:0 -show_packets -show_entries packet=pts_time,size,flags -of csv=p=0 "+input, token, line=>{
                 var f=line.Split(',');
                 long size; double pts;
                 if(f.Length>=3 && double.TryParse(f[0],NumberStyles.Float,Tools.Inv,out pts) && long.TryParse(f[1],out size) && !f[2].Contains("D"))
