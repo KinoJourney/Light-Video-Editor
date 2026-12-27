@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +16,10 @@ namespace Light {
         readonly DispatcherTimer timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(30)};
         readonly Slider scrub;
         readonly Export preview;
+        readonly MontageMap map;
+        readonly MontageTrack track;
+        readonly double initialPosition;
+        readonly bool canApply;
         Player player;
         Source media;
         Task<Source> rendering;
@@ -36,27 +41,56 @@ namespace Light {
             };
         }
 
-        public static void Show(Window owner,Export job) {
-            var dialog=new MontagePreview(owner,job);
-            try {dialog.view.ShowDialog();}
+        public static bool Show(Window owner,Export job,IDictionary<Source,Strip> strips=null,double start=0,
+                                string cutLabel=null,bool canApply=false,int numberOffset=0) {
+            var dialog=new MontagePreview(owner,job,strips,start,cutLabel,canApply);
+            if(dialog.track!=null)dialog.track.NumberOffset=numberOffset;
+            if(dialog.map.ShortCut>=0){
+                int first=numberOffset+dialog.map.ShortCut+1;
+                var note=dialog.Find<TextBlock>("ShortOverlap");
+                note.Text=first+" → "+(first+1)+"   ·   "+Ui.T(
+                    "Для плавного перехода нужно хотя бы два кадра. Удлините фрагменты или переход.",
+                    "A smooth transition needs at least two frames. Lengthen the clips or the transition.");
+                note.Visibility=Visibility.Visible;
+            }
+            try {return dialog.view.ShowDialog()==true;}
             finally {dialog.Cleanup();}
         }
 
-        MontagePreview(Window owner,Export job) {
+        MontagePreview(Window owner,Export job,IDictionary<Source,Strip> strips,double start,string cutLabel,bool apply) {
             preview=ForPreview(job);
+            map=new MontageMap(preview);
+            initialPosition=start;canApply=apply;
             view.Owner=owner;
             Ui.Chrome(view);
             view.Width=Math.Min(view.Width,SystemParameters.WorkArea.Width-24);
             view.Height=Math.Min(view.Height,SystemParameters.WorkArea.Height-24);
             scrub=Find<Slider>("Scrub");
+            if(map.Join.Length>0) {
+                var axis=Find<Grid>("AssemblyAxis");
+                axis.Visibility=Visibility.Visible;
+                scrub.Visibility=Visibility.Collapsed;
+                track=new MontageTrack();
+                axis.Children.Add(track);track.Bind(map,strips);
+                track.Seek=SeekTime;
+                track.Play=t=>SetPlaying(true);
+                track.Cut=i=>SeekTime(map.Join[i]);
+            } else {
+                Button("PreviousCut").Visibility=Button("NextCut").Visibility=Visibility.Collapsed;
+            }
             scrub.ValueChanged+=(o,e)=>{
                 if(!updating && Ready)Seek(media.Nearest(e.NewValue));
             };
-            Find<TextBlock>("Dimensions").Text=preview.Width+" × "+preview.Height;
+            Find<TextBlock>("Dimensions").Text=cutLabel??preview.Width+" × "+preview.Height;
+            if(cutLabel!=null)Repeat();
             Find<Grid>("Heading").MouseLeftButtonDown+=(o,e)=>view.DragMove();
             Button("Close").Click+=(o,e)=>view.Close();
             Button("Cancel").Click+=(o,e)=>view.Close();
+            Button("Apply").Click+=(o,e)=>{if(Ready && canApply)view.DialogResult=true;};
             Button("Play").Click+=(o,e)=>Toggle();
+            Button("Beginning").Click+=(o,e)=>Seek(0);
+            Button("PreviousCut").Click+=(o,e)=>Jump(-1);
+            Button("NextCut").Click+=(o,e)=>Jump(1);
             Button("Previous").Click+=(o,e)=>Seek(frame-1);
             Button("Next").Click+=(o,e)=>Seek(frame+1);
             Button("Mute").Click+=(o,e)=>Sound(!muted);
@@ -150,8 +184,10 @@ namespace Light {
         bool Ready {get {return player!=null && player.Ready;}}
         void StartPlayback() {
             Find<StackPanel>("Controls").Visibility=Visibility.Visible;
+            if(canApply)Button("Apply").Visibility=Visibility.Visible;
             Button("Mute").IsEnabled=media.Audio;
             Sound(!media.Audio || Ui.Settings.Volume==0);
+            if(initialPosition>0)SeekTime(initialPosition);
             SetPlaying(true);
         }
 
@@ -186,8 +222,21 @@ namespace Light {
             scrub.Value=media.Times[frame];
             updating=false;
             Find<TextBlock>("Position").Text=Timeline.Clock(media.Times[frame]);
+            if(track!=null)track.Position(map.Locate(media.Times[frame]),media.Times[frame]);
         }
 
+        void Jump(int direction) {
+            if(map.Join.Length==0)return;
+            int i=direction>0?0:map.Join.Length-1;
+            while(i>=0 && i<map.Join.Length){
+                int target=Math.Min(media.Count-1,media.Nearest(map.Join[i]));
+                if((target-frame)*direction>0){Seek(target);return;}
+                i+=direction;
+            }
+            Seek(direction>0?media.Count-1:0);
+        }
+
+        void SeekTime(double seconds) {Seek(media.Nearest(seconds));}
         void Seek(int index) {
             if(playing)SetPlaying(false);
             Position(index);
@@ -212,6 +261,8 @@ namespace Light {
                 case Key.Space:if(!e.IsRepeat)Toggle();break;
                 case Key.Left:Seek(frame-1);break;
                 case Key.Right:Seek(frame+1);break;
+                case Key.PageUp:Jump(-1);break;
+                case Key.PageDown:Jump(1);break;
                 case Key.Home:Seek(0);break;
                 case Key.End:Seek(media.Count-1);break;
                 case Key.L:if(!e.IsRepeat)Repeat();break;

@@ -41,6 +41,9 @@ namespace Light {
         }
         int ToFrames(double seconds) {return (int)Math.Round(seconds*fps,MidpointRounding.AwayFromZero);}
         public double Overlap(int index) {return index<0 || index>=clips.Length ? 0 : overlaps[index]/fps;}
+        public bool IsShortTransition(int index) {return index>=0 && index<clips.Length-1 &&
+            !string.IsNullOrEmpty(clips[index].Transition) && overlaps[index]<2;}
+        public double ClipLength(int index) {return timed?frames[index]/fps:clips[index].Length;}
         static string N(double value) {return Tools.N(value);}
 
         // FLV indexes and reconstructed AVI timestamps can seek past the requested keyframe.
