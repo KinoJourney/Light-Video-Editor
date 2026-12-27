@@ -20,7 +20,7 @@ namespace Light {
         readonly CancellationTokenSource lifetime=new CancellationTokenSource();
         readonly Dictionary<Source,Strip> strips=new Dictionary<Source,Strip>();
         readonly List<Clip> clips=new List<Clip>();
-        readonly Stack<Action> undo=new Stack<Action>();
+        readonly Stack<Action<Editor>> undo=new Stack<Action<Editor>>();
         readonly Preferences prefs=Ui.Settings;
         Player video;
         Clip current;
@@ -39,7 +39,7 @@ namespace Light {
         void VisibleData(){
             bool enabled=current!=null && !busy;
             foreach(string k in new[]{"Transport","Editing","Footer","Fragments"})Find<FrameworkElement>(k).IsEnabled=enabled;
-            B("Open").IsEnabled=B("Pick").IsEnabled=B("Language").IsEnabled=!busy;
+            B("Open").IsEnabled=B("Pick").IsEnabled=B("CreateBlack").IsEnabled=B("Language").IsEnabled=!busy;
             Hide("Empty",current!=null);
             Hide("Fragments",clips.Count<2 || fullscreen);
             B("Undo").IsEnabled=undo.Count>0;
@@ -71,8 +71,11 @@ namespace Light {
             B("Language").Content=prefs.English?"EN  ⌄":"RU  ⌄";
             On("Language",()=>Menu("Language",new[]{"Русский","English"},i=>Language(i==1)));
             On("Help",Help);
-            On("Add",()=>Menu("Add",new[]{T("Из другого файла…","From another file…"),T("Из текущего видео","From this video")},i=>{
-                if(i==0)Pick(true);else{Remember();var c=new Clip(current.Media);clips.Add(c);Select(c);}
+            On("CreateBlack",AddBlack);
+            On("Add",()=>Menu("Add",new[]{T("Из другого файла…","From another file…"),T("Чёрный экран","Black screen"),T("Из текущего видео","From this video")}.Take(current.Media.IsBlank?2:3).ToArray(),i=>{
+                if(i==0)Pick(true);
+                else if(i==1)AddBlack();
+                else{Remember();var c=new Clip(current.Media);clips.Add(c);Select(c);}
             }));
             On("Remove",()=>{if(clips.Count>1){Remember();var i=clips.IndexOf(current);clips.Remove(current);Select(clips[Math.Min(i,clips.Count-1)]);}});
             On("Earlier",()=>Move(-1));On("Later",()=>Move(1));
@@ -126,6 +129,7 @@ namespace Light {
             prefs.English=en;prefs.Save();Pause();
             var next=new Editor{first=first,width=width,height=height,fps=fps};
             next.clips.AddRange(clips);
+            foreach(var change in undo.Reverse())next.undo.Push(change);
             foreach(var pair in strips)if(pair.Value!=null)next.strips[pair.Key]=pair.Value;
             next.Window.WindowStartupLocation=WindowStartupLocation.Manual;
             next.Window.Left=Window.Left;next.Window.Top=Window.Top;next.Window.Width=Window.Width;next.Window.Height=Window.Height;
@@ -156,7 +160,12 @@ namespace Light {
                 if(!append || first==null) {
                     first=sources[0];width=first.Width;height=first.Height;fps=0;
                     clips.Clear();undo.Clear();strips.Clear();
-                } else Remember();
+                } else {
+                    Remember();
+                    if(first.IsBlank) {
+                        first=sources[0];width=first.Width;height=first.Height;fps=0;
+                    }
+                }
                 int index=clips.Count;
                 clips.AddRange(sources.Select(m=>new Clip(m)));
                 Select(clips[index]);
@@ -171,28 +180,55 @@ namespace Light {
                 if(current.Media==m)timeline.Images(s);
             }catch(OperationCanceledException){}catch(Exception){/* Preview strips are optional. */}
         }
+        string Label(Source m) {return m.IsBlank?T("Чёрный экран","Black screen"):Path.GetFileName(m.File);}
+        void AddBlack() {
+            Remember();
+            if(first==null){width=1920;height=1080;}
+            double rate=fps>0?fps:first==null?30:first.Fps;
+            var blank=new Clip(Source.Black(3,width,height,rate));
+            if(first==null)first=blank.Media;
+            clips.Insert(current==null?0:clips.IndexOf(current)+1,blank);
+            Select(blank);
+        }
+        void ResizeBlack(double seconds){
+            var m=current.Media;
+            var replacement=Source.Black(seconds,width,height,fps>0?fps:first.Fps);
+            foreach(int pin in m.Pins) {
+                double t=m.Times[pin]-current.Start;
+                if(t>=0 && t<replacement.Duration)replacement.Pins.Add(Math.Min(replacement.Count-1,replacement.Nearest(t)));
+            }
+            int cursor=replacement.Nearest(Math.Max(0,current.Position-current.Start));
+            current.Media=replacement;current.Set(0,replacement.Count);current.Cursor=Math.Min(cursor,current.Out-1);
+            Select(current);
+        }
         void Select(Clip c) {
             Pause();
             var previous=current;current=c;
             VisibleData();
-            if(video==null){
+            var blank=c.Media.IsBlank;
+            Hide("Video",blank);Hide("BlackStage",!blank);
+            Find<TextBox>("Length").ToolTip=blank?T("Длина чёрного экрана в секундах, до 600","Black screen length in seconds, up to 600"):null;
+            B("Mute").IsEnabled=Find<Slider>("Volume").IsEnabled=c.Media.Audio;
+            if(!blank && video==null){
                 video=new Player();Find<Grid>("Video").Children.Add(video);
-                video.LoadedFile=()=>{video.Volume(prefs.Volume);video.Seek(current.Position);};
+                video.LoadedFile=()=>{if(!current.Media.IsBlank){video.Volume(prefs.Volume);video.Seek(current.Position+current.Media.VideoOffset);}};
                 Window.UpdateLayout();
-                timer.Start();
             }
-            if(video.Error!=null)Ui.Error(Window,new Exception(video.Error));
-            if(previous==null || previous.Media!=c.Media) video.Open(c.Media);
-            else video.Seek(c.Position);
-            Strip strip;
-            if(!strips.TryGetValue(c.Media,out strip)){strips[c.Media]=null;GetStrip(c.Media);}
+            timer.Start();
+            Strip strip=null;
+            if(!blank) {
+                if(video.Error!=null)Ui.Error(Window,new Exception(video.Error));
+                if(previous==null || previous.Media!=c.Media) video.Open(c.Media);
+                else video.Seek(c.Position+c.Media.VideoOffset);
+                if(!strips.TryGetValue(c.Media,out strip)){strips[c.Media]=null;GetStrip(c.Media);}
+            }
             timeline.Bind(c,strip);
-            Find<TextBlock>("TitleText").Text=Path.GetFileName(c.Media.File);
+            Find<TextBlock>("TitleText").Text=Label(c.Media);
             var tabs=Find<StackPanel>("Tabs");tabs.Children.Clear();
             for(int i=0;i<clips.Count;i++){
                 var item=clips[i];
-                var b=new Button {Content=new TextBlock{Text=(i+1)+"   "+Path.GetFileName(item.Media.File),MaxWidth=200,TextTrimming=TextTrimming.CharacterEllipsis},Tag=item,
-                    ToolTip=Path.GetFileName(item.Media.File),Margin=new Thickness(0,0,6,0),Padding=new Thickness(12,2,12,2)};
+                var b=new Button {Content=new TextBlock{Text=(i+1)+"   "+Label(item.Media),MaxWidth=200,TextTrimming=TextTrimming.CharacterEllipsis},Tag=item,
+                    ToolTip=Label(item.Media),Margin=new Thickness(0,0,6,0),Padding=new Thickness(12,2,12,2)};
                 if(item==current){b.Foreground=(Brush)Application.Current.Resources["Sky"];b.Background=new SolidColorBrush(Color.FromRgb(46,62,75));}
                 b.Click+=(o,e)=>Select(item);tabs.Children.Add(b);
             }
@@ -210,11 +246,16 @@ namespace Light {
             int index=clips.IndexOf(current);
             var savedClips=clips.Select(c=>c.Copy()).ToList();
             var m=current.Media;var pins=m.Pins.ToArray();
-            undo.Push(()=>{m.Pins.Clear();m.Pins.UnionWith(pins);clips.Clear();clips.AddRange(savedClips);Select(clips[index]);});
+            var oldFirst=first;int oldWidth=width,oldHeight=height;double oldFps=fps;
+            undo.Push(editor=>{
+                if(editor.first!=oldFirst){editor.first=oldFirst;editor.width=oldWidth;editor.height=oldHeight;editor.fps=oldFps;}
+                m.Pins.Clear();m.Pins.UnionWith(pins);
+                editor.clips.Clear();editor.clips.AddRange(savedClips);editor.Select(editor.clips[index]);
+            });
             B("Undo").IsEnabled=true;
         }
-        void Undo(){if(undo.Count>0)undo.Pop()();}
-        void Pin(){Remember();current.Media.Pins.Add(current.Cursor);timeline.InvalidateVisual();}
+        void Undo(){if(undo.Count>0)undo.Pop()(this);}
+        void Pin(){if(current.Media.Pins.Contains(current.Cursor))return;Remember();current.Media.Pins.Add(current.Cursor);timeline.InvalidateVisual();}
         void Resolution() {
             var choices=new List<Tuple<int,int>>{Tuple.Create(first.Width,first.Height)};
             foreach(int side in new[]{2160,1440,1080,720,480,360}){

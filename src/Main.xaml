@@ -34,11 +34,17 @@
   </DockPanel>
   <Grid Grid.Row="2" Background="#0C0D10" Name="Stage">
    <Grid Name="Video"/>
+   <Viewbox Name="BlackStage" Visibility="Collapsed" Stretch="Uniform">
+    <Rectangle Name="BlackFrame" Width="1920" Height="1080" Fill="Black"/>
+   </Viewbox>
    <StackPanel Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center">
     <Path Stroke="{StaticResource Sky}" StrokeThickness="2" StrokeLineJoin="Round" Data="M1,3 H53 V41 H1 Z M9,3 V41 M45,3 V41 M1,14 H9 M1,29 H9 M45,14 H53 M45,29 H53 M22,14 V30 L35,22 Z" HorizontalAlignment="Center" Margin="0,0,0,17"/>
     <TextBlock Name="DropTitle" Text="[[Перетащите видео сюда|Drop a video here]]" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
     <TextBlock Text="MP4   ·   MKV   ·   MOV   ·   AVI   ·   WebM" Foreground="{StaticResource Muted}" Margin="0,8,0,20" HorizontalAlignment="Center"/>
-    <Button Name="Pick" Content="[[Выбрать видео|Choose video]]" Style="{StaticResource Primary}" HorizontalAlignment="Center"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+     <Button Name="Pick" Content="[[Выбрать видео|Choose video]]" Style="{StaticResource Primary}"/>
+     <Button Name="CreateBlack" Content="[[Чёрный экран|Black screen]]" Style="{StaticResource Line}" Margin="10,0,0,0" ToolTip="[[Создать пустой фрагмент без звука|Create a silent black clip]]"/>
+    </StackPanel>
    </StackPanel>
   </Grid>
   <Grid Grid.Row="3" Name="Transport" Margin="18,0">

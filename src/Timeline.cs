@@ -19,6 +19,7 @@ namespace Light {
         int pin=-1;
         enum Drag {None,Left,Right,Slide,Range,Seek}
         Drag drag;
+        bool moved;
         public Action<int> Seek;
         public Action Remember;
         double Span {get{return clip.Media.Duration/zoom;}}
@@ -77,7 +78,7 @@ namespace Light {
                     var image=new ImageBrush(strip.Frames){Viewbox=new Rect(k/n,0,1/n,1),ViewboxUnits=BrushMappingMode.RelativeToBoundingBox,Stretch=Stretch.UniformToFill};
                     dc.DrawRectangle(image,null,new Rect(Pad+i*tile,Top,tile-1,b-Top-wave));
                 }
-            } else dc.DrawRectangle(Track,null,track);
+            } else dc.DrawRectangle(m.IsBlank?Brushes.Black:Track,null,track);
             if(wave>0 && strip!=null && strip.Wave!=null) {
                 var image=new ImageBrush(strip.Wave){Viewbox=new Rect(offset/m.Duration,0,1/zoom,1),ViewboxUnits=BrushMappingMode.RelativeToBoundingBox};
                 dc.DrawRectangle(image,null,new Rect(Pad,b-wave+1,r-Pad,wave-2));
@@ -144,7 +145,7 @@ namespace Light {
             if(e.ChangedButton!=MouseButton.Left)return;
             if(e.ClickCount==2 && p.Y<Top){zoom=1;offset=0;InvalidateVisual();return;}
             drag=Hit(p);held=Time(p.X);start=clip.Start;duration=clip.Length;
-            if(drag!=Drag.Seek)Remember();
+            moved=false;
             CaptureMouse();
             Seek(clip.Media.Nearest(held));
         }
@@ -162,7 +163,10 @@ namespace Light {
             double t=Time(p.X);
             int f=m.Nearest(Snap(t));
             if(drag==Drag.Seek){Seek(m.Nearest(t));return;}
-            if(drag==Drag.Range && Math.Abs(held-t)*Scale<3)return;
+            if(!moved) {
+                if(Math.Abs(held-t)*Scale<2)return;
+                Remember();moved=true;
+            }
             if(drag==Drag.Left){clip.Set(Math.Min(clip.Out-1,f),clip.Out);f=clip.In;}
             if(drag==Drag.Right){clip.Set(clip.In,f);f=clip.Out-1;}
             if(drag==Drag.Range) {

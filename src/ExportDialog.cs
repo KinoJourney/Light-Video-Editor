@@ -25,8 +25,10 @@ namespace Light {
             view.Owner=owner;job=model;
             F<Grid>("Heading").MouseLeftButtonDown+=(o,e)=>view.DragMove();
             Input("Location").Text=Directory.Exists(prefs.Folder)?prefs.Folder:Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-            if(!Directory.Exists(Input("Location").Text))Input("Location").Text=Path.GetDirectoryName(job.Clips[0].Media.File);
-            string baseName=Path.GetFileNameWithoutExtension(job.Clips[0].Media.File)+" - clip";
+            var source=job.Clips.Select(c=>c.Media).FirstOrDefault(m=>!m.IsBlank);
+            if(!Directory.Exists(Input("Location").Text))Input("Location").Text=source==null?
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments):Path.GetDirectoryName(source.File);
+            string baseName=source==null?T("Чёрный экран","Black screen"):Path.GetFileNameWithoutExtension(source.File)+" - clip";
             string file=baseName+".mp4";int number=2;
             while(File.Exists(Path.Combine(Input("Location").Text,file)))file=baseName+" "+number++ +".mp4";
             Input("FileName").Text=file;Input("Maximum").Text=Tools.N(prefs.Limit);
@@ -62,7 +64,7 @@ namespace Light {
             if(!enabled && Radio("Copy").IsChecked==true)Radio("Exact").IsChecked=true;
             F<TextBlock>("CopyInfo").Text=enabled?
                 T("Без перекодирования. Границы зависят от ключевых кадров.","No re-encoding. Cuts depend on keyframes."):
-                T("Склейка, смена параметров или несовместимый кодек требуют перекодирования.","Joining, changed settings or an incompatible codec require re-encoding.");
+                T("Для этого монтажа требуется перекодирование.","This edit requires re-encoding.");
             var c=job.Clips[0];
             double estimate=c.Estimate+(c.Media.Bytes[c.In]-c.Media.Bytes[c.Media.Floor(job.PreviousKey)])/1E6;
             F<TextBlock>("Estimate").Text=enabled?"≈ "+estimate.ToString("0.0")+T(" МБ"," MB"):"";
