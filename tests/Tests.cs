@@ -54,6 +54,7 @@ namespace Light {
                 if(Environment.GetEnvironmentVariable("LVE_UI")=="1")
                     Editor.Verify(m,other,MakeSolid(dir,"third","blue",1,25),MakeSolid(dir,"longer","white",6,24));
                 VerifyMontage(dir,m,other,catalog);
+                VerifyAssembly(dir,m,other);
                 c.Set(30,90);
                 var job=new Export {Clips=new[]{c},Audio=true,Width=480,Height=270,Mode=Mode.Original};
                 var dest=Path.Combine(dir,"copy.mp4");
@@ -189,7 +190,10 @@ namespace Light {
                     await inspect;
                     await edit.VerifyPluginUI();
                     var session=TestWindow();
-                    try{await session.VerifyImportUI(m,other,third,replacement);}
+                    try{
+                        await session.VerifyImportUI(m,other,third,replacement);
+                        await session.VerifyAssemblyUI();
+                    }
                     finally{session.Window.Close();}
                     Ui.Settings.English=true;
                     var english=(Window)Ui.Resource("Main");
