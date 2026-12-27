@@ -30,7 +30,7 @@ namespace Light {
             long ms=(long)Math.Round(t*1000);
             return (ms/60000).ToString("00")+":"+((ms/1000)%60).ToString("00")+(full?"."+(ms%1000).ToString("000"):"");
         }
-        public void Bind(Clip c,Strip s) {clip=c;strip=s;zoom=1;offset=0;drag=Drag.None;InvalidateVisual();}
+        public void Bind(Clip c,Strip s) {clip=c;strip=s;zoom=1;offset=0;drag=Drag.None;pin=-1;ToolTip=null;InvalidateVisual();}
         public void Images(Strip s) {strip=s;InvalidateVisual();}
         public void Follow() {
             if(clip!=null && drag==Drag.None && (clip.Position<offset || clip.Position>offset+Span))

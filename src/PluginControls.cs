@@ -25,14 +25,16 @@ namespace Light {
             On("Effect",()=>{
                 var options=plugins.Effects.ToArray();
                 var names=new[]{T("Без эффекта","No effect")}.Concat(options.Select(PresetName)).ToArray();
-                Menu("Effect",names,i=>SetEffect(i==0?null:options[i-1].Value),Array.FindIndex(options,p=>p.Value==current.Effect)+1);
+                int selected=current.Effect==null?0:Array.FindIndex(options,p=>p.Value==current.Effect)+1;
+                Menu("Effect",names,i=>SetEffect(i==0?null:options[i-1].Value),selected==0 && current.Effect!=null?-1:selected);
             });
             On("Transition",()=>{
                 int cut=CutIndex;
                 if(cut<0)return;
                 var options=plugins.Transitions.ToArray();
                 var names=new[]{T("Без перехода","Cut")}.Concat(options.Select(PresetName)).ToArray();
-                Menu("Transition",names,i=>SetTransition(cut,i==0?null:options[i-1].Value),Array.FindIndex(options,p=>p.Value==clips[cut].Transition)+1);
+                int selected=Array.FindIndex(options,p=>p.Value==clips[cut].Transition)+1;
+                Menu("Transition",names,i=>SetTransition(cut,i==0?null:options[i-1].Value),selected==0 && clips[cut].Transition!=null?-1:selected);
             });
             On("Overlap",()=>{
                 int cut=CutIndex;

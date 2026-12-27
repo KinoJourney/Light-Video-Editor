@@ -80,6 +80,12 @@ namespace Light {
             }));
             On("Remove",()=>{if(clips.Count>1){Remember();var i=clips.IndexOf(current);clips.Remove(current);Select(clips[Math.Min(i,clips.Count-1)]);}});
             On("Earlier",()=>Move(-1));On("Later",()=>Move(1));
+            var tabScroll=Find<ScrollViewer>("TabsScroll");
+            tabScroll.PreviewMouseWheel+=(o,e)=>{
+                if(tabScroll.ScrollableWidth<=0)return;
+                tabScroll.ScrollToHorizontalOffset(tabScroll.HorizontalOffset-(e.Delta>0?180:-180));
+                e.Handled=true;
+            };
             On("Size",Resolution);
             On("Rate",()=>Menu("Rate",new[]{T("Авто","Auto"),"24","25","30","50","59.94","60","120"},i=>{
                 fps=new double[]{0,24,25,30,50,60000.0/1001,60,120}[i];Update();
@@ -125,7 +131,7 @@ namespace Light {
             pop.IsOpen=true;
         }
         void Help(){
-            MessageBox.Show(Window,T(
+            MessageBox.Show(Window,T("Ctrl + пробел    Просмотр всего монтажа\n","Ctrl + Space    Preview full edit\n")+T(
                 "Пробел    Воспроизведение / пауза\nShift + пробел    Просмотр фрагмента\n←  →    По одному кадру\nI  /  O    Начало / конец (включая кадр)\nEnter    Отметить кадр пином\nЛКМ / ПКМ по пину    Перейти / удалить\nShift    Временно отключить прилипание\nCtrl + перетаскивание    Новое выделение\nКолесо    Масштаб под курсором\nДвойной щелчок по линейке    Сброс масштаба\nCtrl + Z    Отменить\nCtrl + O / Ctrl + E    Открыть / экспорт\nF11 / Esc    Развернуть / вернуться",
                 "Space    Play / pause\nShift + Space    Play selection\n←  →    Step one frame\nI  /  O    Set start / end (inclusive)\nEnter    Pin frame\nLeft / right click a pin    Jump / remove\nShift    Temporarily disable snapping\nCtrl + drag    New selection\nMouse wheel    Zoom around pointer\nDouble-click ruler    Reset zoom\nCtrl + Z    Undo\nCtrl + O / Ctrl + E    Open / export\nF11 / Esc    Expand / restore"),T("Горячие клавиши","Shortcuts"));
         }

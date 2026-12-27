@@ -112,6 +112,14 @@ namespace Light {
                         job.Save(dest,None,null);
                         var mixed=Source.Open(dest,None);
                         Check(mixed.Width==640 && mixed.Height==360 && Math.Abs(mixed.Duration-job.Length)<0.07 && mixed.Audio,"sample tail + second recording head");
+                        var gap=new Clip(Source.Black(1,local.Width,local.Height,local.Fps));
+                        tail.Speed=0.5;tail.Effect="hue=s=0";tail.Transition="fadeblack";
+                        gap.Transition="circleopen";span.Speed=2;
+                        job=new Export{Clips=new[]{tail,gap,span},ProjectFps=local.Fps,Width=1280,Height=720,Audio=true,Mode=Mode.Limited,Megabytes=20};
+                        var montage=Render(job,dir,"sample-montage");
+                        Console.WriteLine("Mixed sample: {0}s, {1} frames, {2} bytes",montage.Duration,montage.Count,new FileInfo(montage.File).Length);
+                        Check(montage.Count==(int)Math.Round(job.Length*local.Fps) && Math.Abs(montage.Duration-job.Length)<0.025 && montage.Audio==local.Audio &&
+                            new FileInfo(montage.File).Length<=20000000,"sample, black, effects, speed and two transitions");
                     }
                 }
                 return 0;

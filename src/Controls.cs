@@ -77,7 +77,9 @@ namespace Light {
             }
             var m=current.Media;
             if(box.Name=="Length" && (n<=0 || (m.IsBlank && n>600))){
-                Update();return;
+                Update();
+                if(n>600)MessageBox.Show(Window,T("Длительность чёрного фрагмента — до 600 секунд.","Black clips can be up to 600 seconds long."),"Light Video Editor");
+                return;
             }
             Remember();
             if(m.IsBlank && box.Name=="Length"){ResizeBlack(n);return;}
