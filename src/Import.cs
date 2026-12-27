@@ -36,6 +36,7 @@ namespace Light {
         internal async Task<bool> ImportFiles(string[] files,bool replaceCurrent=false,CancellationToken cancellation=default(CancellationToken)) {
             if(busy || files==null || files.Length==0 || lifetime.IsCancellationRequested)return false;
             if(replaceCurrent && (current==null || files.Length!=1))return false;
+            var target=current;
             var title=Find<TextBlock>("TitleText");
             string old=title.Text;
             Pause();
@@ -55,16 +56,15 @@ namespace Light {
                     sources.Add(source ?? await Task.Run(()=>ReadVideo(path,token),token));
                 }
                 token.ThrowIfCancellationRequested();
-                if(replaceCurrent && sources[0]==current.Media)return false;
+                if(replaceCurrent && (current!=target || sources[0]==target.Media))return false;
                 ApplyImport(sources,replaceCurrent);
-                old=title.Text;
                 return true;
             } catch(OperationCanceledException) {return false;}
             finally {
                 import.Dispose();
                 import=null;
                 busy=false;
-                title.Text=old;
+                title.Text=current==null?old:Label(current.Media);
                 VisibleData();
             }
         }

@@ -61,6 +61,19 @@ namespace Light {
             AssertUI(!await ImportFiles(new[]{third,replacement},true) && initial.Same(this),"reject ambiguous multi-file replacement");
             var cancelled=new CancellationToken(true);
             AssertUI(!await ImportFiles(new[]{replacement},true,cancelled) && initial.Same(this),"cancel replacement without changing clips or undo");
+            using(var cancel=new CancellationTokenSource()) {
+                var loading=ImportFiles(new[]{replacement},true,cancel.Token);
+                AssertUI(busy && !await ImportFiles(new[]{third}),"ignore a second import while reading a replacement");
+                cancel.Cancel();
+                AssertUI(!await loading && initial.Same(this),"cancel during probing without changing clips or undo");
+            }
+            var pending=ImportFiles(new[]{replacement},true);
+            Select(clips[1]);
+            AssertUI(!await pending && current==clips[1] &&
+                Find<System.Windows.Controls.TextBlock>("TitleText").Text==Label(current.Media),
+                "discard a stale replacement and keep the new selection title");
+            Select(clips[0]);
+            AssertUI(initial.Same(this),"stale replacement preserves all source edits");
             var corrupt=Path.Combine(Path.GetDirectoryName(third),"invalid.mp4");
             File.WriteAllText(corrupt,"Not a media file");
             foreach(bool replace in new[]{true,false}) {
@@ -93,6 +106,11 @@ namespace Light {
                 full.SameClip(this,0) && full.SameClip(this,1),"replace a full source with the entire longer source");
             Undo();
             AssertUI(full.Same(this),"restore original after full-source replacement");
+            AssertUI(await ImportFiles(new[]{replacement}) && clips.Count==4 && current==clips[3] &&
+                current.Media.File==replacement && full.SameClip(this,0) && full.SameClip(this,1) && full.SameClip(this,2),
+                "append a fourth distinct file without changing the existing three edits");
+            Undo();
+            AssertUI(full.Same(this),"undo adding a fourth file");
             AssertUI(await ImportFiles(new[]{firstFile.File}) && clips.Count==4 &&
                 clips[0]!=clips[3] && clips[0].Media==clips[3].Media &&
                 clips[3].Media.Pins.Contains(45) && clips[3].In==0 && clips[3].Speed==1,
